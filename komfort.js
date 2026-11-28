@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 470
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 471
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -114,7 +114,8 @@ function komfortPersonAnsicht(person) {
 }
 
 // ---------- 🔊 Vorlesen ----------
-let vorlesenAktiv = false;
+let vorlesenAktiv = false, vorlesenHinweisGezeigt = false;
+try { window.speechSynthesis?.getVoices(); window.speechSynthesis?.addEventListener?.("voiceschanged", () => {}); } catch {}   // Safari lädt die Stimmen erst nach
 function vorlesenStopp() {
   try { window.speechSynthesis?.cancel(); } catch {}
   vorlesenAktiv = false;
@@ -157,7 +158,32 @@ function vorlesenText() {
   }
   const kinder = namen("pv-children-list"); if (kinder.length) teile.push(`${kinder.length === 1 ? "Ein Kind" : `${kinder.length} Kinder`}: ${aufzaehlen(kinder)}.`);
   const ichZ = document.getElementById("pv-ich-zeile"); if (ichZ && !ichZ.hidden && !ichZ.classList.contains("is-leer")) teile.push(ichZ.textContent.replace("👤", "").trim() + ".");
-  return teile.join(" ");
+  return jahreAlsWorte(teile.join(" "));
+}
+// v471: Jahreszahlen 1100–1999 so ausschreiben, wie man sie spricht („achtzehnhundertvierundfünfzig“ statt „eintausendachthundert…“)
+const ZW_EINER = ["", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"];
+const ZW_TEEN = ["zehn", "elf", "zwölf", "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn"];
+const ZW_ZEHNER = ["", "", "zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"];
+function zahlWort(n, amEnde = true) {   // 0–99
+  if (n === 0) return "";
+  if (n === 1) return amEnde ? "eins" : "ein";
+  if (n < 10) return ZW_EINER[n];
+  if (n < 20) return ZW_TEEN[n - 10];
+  const e = n % 10, z = Math.floor(n / 10);
+  return (e ? `${ZW_EINER[e]}und` : "") + ZW_ZEHNER[z];
+}
+function jahrWort(j) { return `${zahlWort(Math.floor(j / 100), false)}hundert${zahlWort(j % 100)}`; }
+function jahreAlsWorte(text) {
+  return String(text).replace(/(^|[^\d,])(1[1-9]\d\d)(?![\d,]\d|\d)/g, (m, vor, j) => vor + jahrWort(Number(j)));
+}
+// v471: immer dieselbe deutsche Männerstimme (Safari kennt kein Geschlecht – daher über bekannte Namen)
+const MAENNERSTIMMEN = /\b(Martin|Markus|Yannick|Viktor|Stefan|Hans|Klaus|Thomas|Daniel|Jonas|Florian|Conrad|Killian|Bernd|Ralf|Christoph)\b|männlich|male/i;
+const FRAUENSTIMMEN = /\b(Anna|Petra|Helena|Marlene|Vicki|Katja|Hedda|Amala|Gisela|Sandy|Shelley|Eddy|Flo|Grandma|Grandpa|Reed|Rocko)\b|weiblich|female/i;
+function maennerStimme(stimmen) {
+  const de = stimmen.filter((v) => /^de/i.test(v.lang));
+  const rang = (v) => (/(Premium|Erweitert|Enhanced|Neural)/i.test(v.name) ? 0 : 1) + (v.lang === "de-AT" ? 0 : 0.5) + (v.localService ? 0 : 0.2);
+  const maenner = de.filter((v) => MAENNERSTIMMEN.test(v.name) && !FRAUENSTIMMEN.test(v.name)).sort((a, b) => rang(a) - rang(b));
+  return maenner[0] || null;
 }
 function vorlesenUmschalten() {
   const synth = window.speechSynthesis;
@@ -165,8 +191,14 @@ function vorlesenUmschalten() {
   if (vorlesenAktiv) { vorlesenStopp(); return; }
   const u = new SpeechSynthesisUtterance(vorlesenText());
   const stimmen = synth.getVoices();
-  u.voice = stimmen.find((v) => v.lang === "de-AT") || stimmen.find((v) => v.lang === "de-DE") || stimmen.find((v) => /^de/i.test(v.lang)) || null;
+  const mann = maennerStimme(stimmen);
+  if (!mann && stimmen.length && !vorlesenHinweisGezeigt) {
+    vorlesenHinweisGezeigt = true;
+    if (typeof zeigeToast === "function") zeigeToast("Keine deutsche Männerstimme gefunden – am iPad unter Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch z. B. „Martin“ laden.");
+  }
+  u.voice = mann || stimmen.find((v) => v.lang === "de-AT") || stimmen.find((v) => v.lang === "de-DE") || stimmen.find((v) => /^de/i.test(v.lang)) || null;
   u.lang = u.voice?.lang || "de-DE"; u.rate = 0.92;
+  if (!mann) u.pitch = 0.8;   // ohne Männerstimme wenigstens tiefer
   u.onend = u.onerror = () => vorlesenStopp();
   vorlesenAktiv = true;
   const b = document.getElementById("pv-vorlesen"); if (b) b.textContent = "⏹ Vorlesen beenden";
@@ -527,9 +559,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 470;   // bei jeder Version mit hochzählen
+const APP_VERSION = 471;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [471, ["Vorlesen: immer eine deutsche Männerstimme; Jahreszahlen werden richtig gesprochen („achtzehnhundertvierundfünfzig“)", "Kirchenbücher: Ohne Link öffnet ein Tipp auf „📖 Kein …-Link“ gleich das Eingabefeld – auch beim Trauungsbuch der Ehe"]],
   [470, ["Tagesblatt: „Nach alter Regel heute“ – überlieferte Holz- und Mondregeln aus dem Silbertal (Holz schlagen, aufschichten, Schwendtage, Christbäume) sowie Haus- und Gartenarbeiten, passend zu Mond, Zeichen und Datum"]],
   [469, ["Stammbaum: Bei verheirateten Frauen steht jetzt immer auch der Familienname, z. B. „Emilie Mangeng geb. Ganahl“"]],
   [468, ["Tagesblatt: mit „‹ Vortag“ und „Folgetag ›“ blättern – oder einfach nach links/rechts wischen; „Heute“ springt zurück"]],

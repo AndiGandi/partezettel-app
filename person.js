@@ -1,5 +1,5 @@
 // Familienspuren – Personenansicht und Bearbeiten: Felder, Fotos, Gruppenfoto, Sprachnotizen, Familie, Löschen
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 470
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 471
 
 // ==========================================================
 // PERSON-DETAIL / BEARBEITEN
@@ -1281,6 +1281,18 @@ document.querySelectorAll("[data-source-edit]").forEach((btn) => {
     if (!input.classList.contains("source-url-hidden")) input.focus();
   });
 });
+// v471: Ohne Link öffnet schon ein Tipp auf „📖 Kein …-Link“ das Eingabefeld – bei Tauf-, Sterbe- und Trauungsbuch gleich
+function quelleOhneLinkOeffnen(knopf, input) {
+  if (!knopf || !input) return;
+  knopf.addEventListener("click", (e) => {
+    if (input.value.trim()) return;   // Link vorhanden → normal öffnen
+    e.preventDefault();
+    input.classList.remove("source-url-hidden"); input.classList.add("source-url-editing");
+    input.focus();
+  });
+}
+quelleOhneLinkOeffnen(document.getElementById("d-taufbuch-open"), document.getElementById("d-taufbuch-link"));
+quelleOhneLinkOeffnen(document.getElementById("d-sterbebuch-open"), document.getElementById("d-sterbebuch-link"));
 
 
 // ---- Fotos im Detail ----
@@ -3361,6 +3373,7 @@ async function loadDetailFamilie(personId) {
     const sourceSideInput = div.querySelector(".familie-source-side");
     if (sourceSideInput) sourceSideInput.value = eheQuelle?.trauungsbuch_seite || "";
     div.dataset.familieId = f.id;
+    quelleOhneLinkOeffnen(familienQuelleLink, sourceUrlInput);   // v471
     sourceEditBtn.addEventListener("click", () => {   // v410: wie beim Taufbuch – URL-Feld ein-/ausblenden
       sourceUrlInput.classList.toggle("source-url-hidden"); sourceUrlInput.classList.toggle("source-url-editing");
       if (!sourceUrlInput.classList.contains("source-url-hidden")) sourceUrlInput.focus();
