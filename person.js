@@ -1,5 +1,5 @@
 // Familienspuren – Personenansicht und Bearbeiten: Felder, Fotos, Gruppenfoto, Sprachnotizen, Familie, Löschen
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 473
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 474
 
 // ==========================================================
 // PERSON-DETAIL / BEARBEITEN
@@ -426,6 +426,19 @@ async function openPersonDetail(personId, options = {}) {
 
     try { zeigeKbKurz(person, partnerFamilies.length); } catch (e) { debugLog(`⚠️ Kirchenbuch-Übersicht: ${e.message || e}`); }   // v412
     const spouseIds = [...new Set(partnerFamilies.map(f => f.partner_a_id === personId ? f.partner_b_id : f.partner_a_id).filter(Boolean))];
+    // v474: auch die anderen Ehen der Ehepartner kennen – eine spätere Ehe des Partners beendet diese Ehe in BEIDEN Ansichten gleich
+    let ehenDerPartner = [];
+    if (spouseIds.length) {
+      try {
+        const sp = "id, partner_a_id, partner_b_id, familientyp, beginn, beginn_jahr";
+        const [ra, rb] = await Promise.all([
+          sb.from("familien").select(sp).in("partner_a_id", spouseIds),
+          sb.from("familien").select(sp).in("partner_b_id", spouseIds)
+        ]);
+        const gesehen = new Set(partnerFamilies.map((f) => f.id));
+        ehenDerPartner = [...(ra.data || []), ...(rb.data || [])].filter((f) => f && f.partner_a_id && f.partner_b_id && !gesehen.has(f.id) && (gesehen.add(f.id), true));
+      } catch (e) { debugLog(`⚠️ Ehen der Partner: ${e.message || e}`); }
+    }
     // v372: auch Kinder aus Familien mit nur einem Elternteil (z. B. ledige oder verwitwete Mutter)
     const childFamilyIds = new Set((familyRows || []).map(f => f.id));
     const childrenLinks = (childLinks || []).filter(link => childFamilyIds.has(link.familie_id));
@@ -525,13 +538,13 @@ async function openPersonDetail(personId, options = {}) {
         // übergehen (z. B. wenn das Familienende fälschlich auf den Tod des
         // späteren Ehepartners gesetzt wurde).
         const endCandidates = [];
-        const addEndCandidate = (value, approximate = false) => {
+        const addEndCandidate = (value, approximate = false, durchEhe = false) => {
           if (!value) return;
           const dateText = String(value).slice(0, 10);
           if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) return;
           const parsed = new Date(`${dateText}T00:00:00`);
           if (!Number.isNaN(parsed.getTime()) && parsed >= startDate) {
-            endCandidates.push({ date: parsed, approximate });
+            endCandidates.push({ date: parsed, approximate, durchEhe });
           }
         };
         addEndCandidate(family.ende);
@@ -557,14 +570,14 @@ async function openPersonDetail(personId, options = {}) {
         // vorhandene Ehen; nur die Anzeige wird berechnet, DB-Daten bleiben gleich.
         const coupleIds = new Set([personId, spouseId]);
         const currentStart = String(family.beginn || "").slice(0, 10);
-        (partnerFamilies || []).forEach(otherFamily => {
+        [...(partnerFamilies || []), ...ehenDerPartner].forEach(otherFamily => {
           if (!otherFamily || otherFamily.id === family.id || String(otherFamily.familientyp || "").trim().toLocaleLowerCase("de") !== "ehe") return;
           if (![otherFamily.partner_a_id, otherFamily.partner_b_id].some(id => coupleIds.has(id))) return;
           const laterStart = String(otherFamily.beginn || "").slice(0, 10);
           // v392: nur eine wirklich SPÄTERE Ehe beendet diese (gleiches Datum = Datenfehler, nicht „unter 1 Tag“)
-          if (/^\d{4}-\d{2}-\d{2}$/.test(laterStart) && laterStart > currentStart) addEndCandidate(laterStart, false);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(laterStart) && laterStart > currentStart) addEndCandidate(laterStart, false, true);
           // v459: spätere Ehe mit nur Jahr (in einem späteren Jahr) beendet diese ungefähr zum Jahresbeginn
-          else if (!laterStart && otherFamily.beginn_jahr && Number(otherFamily.beginn_jahr) > startDate.getFullYear()) addEndCandidate(`${otherFamily.beginn_jahr}-01-01`, true);
+          else if (!laterStart && otherFamily.beginn_jahr && Number(otherFamily.beginn_jahr) > startDate.getFullYear()) addEndCandidate(`${otherFamily.beginn_jahr}-01-01`, true, true);
         });
         endCandidates.sort((a, b) => a.date - b.date);
         const earliest = endCandidates[0] || null;
@@ -579,7 +592,7 @@ async function openPersonDetail(personId, options = {}) {
         } else if (endDate && !Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime()) && endDate >= startDate) {
           let years = endDate.getFullYear() - startDate.getFullYear();
           if (endDate.getMonth() < startDate.getMonth() || (endDate.getMonth() === startDate.getMonth() && endDate.getDate() < startDate.getDate())) years--;
-          if (years >= 0) duration = ` · ${dauerText(startDate, endDate, !earliest.approximate && beginnExakt)}`;
+          if (years >= 0) duration = ` · ${dauerText(startDate, endDate, !earliest.approximate && beginnExakt)}${earliest.durchEhe ? ` (bis zur späteren Ehe ${endDate.getFullYear()})` : ""}`;
         }
         date.textContent = `💍 Hochzeit: ${marriage}${duration}`; row.appendChild(date);
       }
