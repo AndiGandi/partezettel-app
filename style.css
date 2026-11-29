@@ -2444,9 +2444,18 @@ body.offline-modus .person-card__audio-toggle,body.offline-modus .person-card__a
 .tb-holz--nicht { color: #7a4a2a; }
 .tb-holz--nicht span { color: #a33; font-weight: 700; }
 
-/* v472: Zeitgeschehen in der Personenansicht aufklappbar */
-.pv-zeit-details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .4rem; }
+/* v472/v473: Zeitgeschehen in der Personenansicht aufklappbar – deutlich als Knopf erkennbar */
+.pv-zeit-details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .7rem;
+  padding: .7rem .9rem; margin: -.2rem 0 0; border: 1px solid var(--line, #d9d4c7); border-radius: 12px;
+  background: var(--surface-2, #f3efe4); -webkit-tap-highlight-color: transparent; }
+.pv-zeit-details > summary:hover { border-color: var(--accent, #2f5d46); }
 .pv-zeit-details > summary::-webkit-details-marker { display: none; }
-.pv-zeit-details > summary::before { content: "▸"; color: var(--muted, #777); transition: transform .15s; }
-.pv-zeit-details[open] > summary::before { transform: rotate(90deg); }
-.pv-zeit-details > summary h3 { margin: 0; display: inline; }
+.pv-zeit-pfeil { flex: none; display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  background: var(--accent, #2f5d46); color: #fff; font-size: 1rem; transition: transform .15s; }
+.pv-zeit-details[open] .pv-zeit-pfeil { transform: rotate(90deg); }
+.pv-zeit-kopf { display: flex; flex-direction: column; gap: .1rem; }
+.pv-zeit-details > summary h3 { margin: 0; border: 0; padding: 0; }
+.pv-zeit-hinweis { font-size: .9rem; color: var(--muted, #6b6b6b); }
+.pv-zeit-details[open] .pv-zeit-hinweis { display: none; }
+.pv-zeit-details[open] > summary { margin-bottom: .6rem; }
+#person-view-overlay .pv-zeit-details > summary h3 { margin: 0; border: 0; padding: 0; }

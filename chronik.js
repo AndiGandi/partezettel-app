@@ -600,6 +600,8 @@ function zeigeZeitgeschehen(person) {
   const ev = zeitgeschehenFuerPerson(person);
   sec.hidden = !ev.length;
   if (!ev.length) { liste.innerHTML = ""; return; }
+  const hinweis = document.getElementById("pv-zeit-hinweis");   // v473: Anzahl im aufklappbaren Kopf
+  if (hinweis) hinweis.textContent = `${ev.length} ${ev.length === 1 ? "Ereignis" : "Ereignisse"} zu Lebzeiten – antippen zum Aufklappen`;
   const sichtbar = 6;
   liste.innerHTML = ev.map((e, i) => `<li${i >= sichtbar ? " hidden" : ""}><b>${e.jahr}</b>${e.alter === 0 ? " · im Geburtsjahr" : ` · mit ${e.alter} Jahren`}<span>${e.quelle === "B" ? "⛪ " : ""}${chrEsc(e.text)}</span></li>`).join("") +
     (ev.length > sichtbar ? `<li class="pv-zeit-mehr"><button type="button" class="btn btn--ghost">Alle ${ev.length} Ereignisse zeigen</button></li>` : "");

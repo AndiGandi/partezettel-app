@@ -2,6 +2,7 @@
 
 Neueste zuerst. Früher stand diese Liste als Kommentar am Anfang von app.js.
 
+- v473: Zeitgeschehen-Kopf als gut sichtbarer Aufklapp-Knopf (runder Pfeil, Rahmen, Hinweis mit Anzahl), Test feinschliff472_test.py erweitert.
 - v472: Tagesblatt-Reihenfolge (Brauchtum vor Namenstag); Chronik-Karte „Heute vor … Jahren“ als Liste mit Symbolen; Sortierung „Links zuerst“: Bestandsliste lädt weiterfuehrende_links nicht → ladeLinkAnzahlen() lädt sie nach (Cache je datenStand), auch für das 🔗-Abzeichen; Zeitgeschehen in <details>; Wohnort-Formular ohne Vorgabe „Innerberg“. Neuer Test feinschliff472_test.py.
 - v471: Vorlesen: maennerStimme() wählt eine deutsche Männerstimme über bekannte Namen (erweiterte bevorzugt), sonst Hinweis + tiefere Stimme; jahreAlsWorte() schreibt 1100–1999 als gesprochene Jahreszahl aus. Kirchenbuch-Links: quelleOhneLinkOeffnen() – Tipp auf den grauen Knopf öffnet das URL-Feld (Tauf-, Sterbe-, Trauungsbuch). Neuer Test vorlesen_test.py.
 - v470: Tagesblatt: holzRegelnFuer/holzRegelnHtml – Regeln aus der Silbertaler Aufzeichnung (Datum, zu-/abnehmend, Mondalter, Zeichen, ob-/nidsigend, Frauentag, Toter Mond = Neumond in der Waage, 3 Tage vor dem 11. Vollmond über MOND.vollmonde), Gartenregeln nur in passenden Monaten; aufklappbar; neuer Test holzregeln_test.py.

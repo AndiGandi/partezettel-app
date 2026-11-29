@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 472
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 473
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -559,9 +559,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 472;   // bei jeder Version mit hochzählen
+const APP_VERSION = 473;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [473, ["Zeitgeschehen: deutlicher Aufklapp-Knopf mit Anzahl der Ereignisse („38 Ereignisse zu Lebzeiten – antippen zum Aufklappen“)"]],
   [472, ["Tagesblatt: Brauchtum (Bauernregel, alte Regeln, Hundertjähriger) steht jetzt vor dem Namenstag", "Chronik: Symbole 🎂 🕯️ 💍 vor den Jahrestagen", "Bestand: Sortierung „Mit weiterführenden Links zuerst“ funktioniert", "Personenansicht: Zeitgeschehen zum Aufklappen", "Wohnort hinzufügen: kein vorgegebener Ort mehr"]],
   [471, ["Vorlesen: immer eine deutsche Männerstimme; Jahreszahlen werden richtig gesprochen („achtzehnhundertvierundfünfzig“)", "Kirchenbücher: Ohne Link öffnet ein Tipp auf „📖 Kein …-Link“ gleich das Eingabefeld – auch beim Trauungsbuch der Ehe"]],
   [470, ["Tagesblatt: „Nach alter Regel heute“ – überlieferte Holz- und Mondregeln aus dem Silbertal (Holz schlagen, aufschichten, Schwendtage, Christbäume) sowie Haus- und Gartenarbeiten, passend zu Mond, Zeichen und Datum"]],
