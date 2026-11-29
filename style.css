@@ -2443,3 +2443,10 @@ body.offline-modus .person-card__audio-toggle,body.offline-modus .person-card__a
 .tb-holz--gut span { color: #2f6b3a; font-weight: 700; }
 .tb-holz--nicht { color: #7a4a2a; }
 .tb-holz--nicht span { color: #a33; font-weight: 700; }
+
+/* v472: Zeitgeschehen in der Personenansicht aufklappbar */
+.pv-zeit-details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .4rem; }
+.pv-zeit-details > summary::-webkit-details-marker { display: none; }
+.pv-zeit-details > summary::before { content: "▸"; color: var(--muted, #777); transition: transform .15s; }
+.pv-zeit-details[open] > summary::before { transform: rotate(90deg); }
+.pv-zeit-details > summary h3 { margin: 0; display: inline; }

@@ -501,7 +501,7 @@ function chronikRendern(r, ziel) {
   const monatsNamen = ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   const maxMonat = Math.max(...r.sterbeMonate, 1);
   const html = [
-    karte("📅 Heute vor … Jahren", `<p class="chr-sub">${chrEsc(r.heuteText)}</p>` + (() => { try { const t = tagesMonatTag(); return kirchenZeileHtml(kirchenjahrTag(t.jahr, t.monat, t.tag)) + mondZeileHtml(MOND.tag(t.jahr, t.monat, t.tag), MOND.ereignisse(t.jahr, t.monat, t.tag)) + namenstagZeileHtml(namenstagFuer(t.md)); } catch { return ""; } })() + (r.heute.length ? liste(r.heute, (x) => `<b>${x.jahr}</b> · vor ${new Date().getFullYear() - x.jahr} Jahren ${x.art === "geheiratet" ? `heirateten ${chrLink(x.p)} und ${chrLink(x.p2)}` : `${x.art === "geboren" ? "wurde" : "starb"} ${chrLink(x.p)}${x.art === "geboren" ? " geboren" : ""}`}`) : `<p class="chr-leer">Heute gibt es im Bestand keinen Geburts-, Todes- oder Hochzeitstag.</p>`), "chr-breit"),
+    karte("📅 Heute vor … Jahren", `<p class="chr-sub">${chrEsc(r.heuteText)}</p>` + (() => { try { const t = tagesMonatTag(); return kirchenZeileHtml(kirchenjahrTag(t.jahr, t.monat, t.tag)) + mondZeileHtml(MOND.tag(t.jahr, t.monat, t.tag), MOND.ereignisse(t.jahr, t.monat, t.tag)) + namenstagZeileHtml(namenstagFuer(t.md)); } catch { return ""; } })() + (r.heute.length ? `<ul class="heute-liste tb-liste">${r.heute.map((x) => `<li><span class="tb-icon" aria-hidden="true">${x.art === "geheiratet" ? "💍" : x.art === "geboren" ? "🎂" : "🕯️"}</span><span><b>${x.jahr}</b> · vor ${new Date().getFullYear() - x.jahr} Jahren ${x.art === "geheiratet" ? `heirateten ${chrLink(x.p)} und ${chrLink(x.p2)}` : `${x.art === "geboren" ? "wurde" : "starb"} ${chrLink(x.p)}${x.art === "geboren" ? " geboren" : ""}`}</span></li>`).join("")}</ul>` : `<p class="chr-leer">Heute gibt es im Bestand keinen Geburts-, Todes- oder Hochzeitstag.</p>`), "chr-breit"),
     karte("🔢 Zahlen", `<div class="chr-zahlen">
       <div><b>${chrZahl(z.personen)}</b><span>Personen</span></div>
       <div><b>${chrZahl(z.ehen)}</b><span>Ehen</span></div>
@@ -1060,10 +1060,10 @@ function tagesblattHtml(r) {
   return `<p class="tb-datum">${chrEsc(datum)}</p>
     ${kirchenZeileHtml(r.kirche)}
     ${mondZeileHtml(r.mond, r.mondEreignisse || [])}
-    ${namenstagZeileHtml(nt)}
     ${r.regel ? `<p class="tb-regel">🌾 <em>${chrEsc(r.regel)}</em></p>` : ""}
     ${holzRegelnHtml(r.holz)}
     ${r.hundert ? `<p class="tb-hundert">🌦️ <strong>Hundertjähriger Kalender (${chrEsc(new Date(Date.UTC(r.datum.jahr, r.datum.monat - 1, 1)).toLocaleDateString("de-AT", { month: "long", timeZone: "UTC" }))}):</strong> ${chrEsc(r.hundert)}</p>` : ""}
+    ${namenstagZeileHtml(nt)}
     <h3 class="tb-titel">${r.istHeute === false ? "An diesem Tag vor … Jahren" : "Heute vor … Jahren"}</h3>
     ${r.ereignisse.length ? `<ul class="heute-liste tb-liste">${r.ereignisse.map(zeile).join("")}</ul>` : `<p class="tb-klein">${r.istHeute === false ? "An diesem Tag" : "Heute"} gibt es im Bestand keinen Geburts-, Todes- oder Hochzeitstag.</p>`}
     <p class="tb-hinweis">Mondangaben berechnet nach altem Mondkalender (Tierkreis wie im Vorarlberger Kalender), Zeiten abgeglichen mit dem Bauernkalender 2027; Namenstage und Feste nach dem Bauernkalender. Hundertjähriger Kalender und Mondregeln sind überliefertes Brauchtum – keine Wettervorhersage und keine Empfehlung.</p>`;

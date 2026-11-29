@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 471
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 472
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -559,9 +559,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 471;   // bei jeder Version mit hochzählen
+const APP_VERSION = 472;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [472, ["Tagesblatt: Brauchtum (Bauernregel, alte Regeln, Hundertjähriger) steht jetzt vor dem Namenstag", "Chronik: Symbole 🎂 🕯️ 💍 vor den Jahrestagen", "Bestand: Sortierung „Mit weiterführenden Links zuerst“ funktioniert", "Personenansicht: Zeitgeschehen zum Aufklappen", "Wohnort hinzufügen: kein vorgegebener Ort mehr"]],
   [471, ["Vorlesen: immer eine deutsche Männerstimme; Jahreszahlen werden richtig gesprochen („achtzehnhundertvierundfünfzig“)", "Kirchenbücher: Ohne Link öffnet ein Tipp auf „📖 Kein …-Link“ gleich das Eingabefeld – auch beim Trauungsbuch der Ehe"]],
   [470, ["Tagesblatt: „Nach alter Regel heute“ – überlieferte Holz- und Mondregeln aus dem Silbertal (Holz schlagen, aufschichten, Schwendtage, Christbäume) sowie Haus- und Gartenarbeiten, passend zu Mond, Zeichen und Datum"]],
   [469, ["Stammbaum: Bei verheirateten Frauen steht jetzt immer auch der Familienname, z. B. „Emilie Mangeng geb. Ganahl“"]],

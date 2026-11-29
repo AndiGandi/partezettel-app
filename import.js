@@ -1,5 +1,5 @@
 // Familienspuren – Hausblätter-Import (nur Eigentümer)
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 471
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 472
 
 // ===================== v362: Hausblätter-Import, Stufe 1 (nur Eigentümer) =====================
 // Lädt eine Import-Datei (format „familienspuren-import“), zeigt Abweichungen bei vorhandenen
@@ -854,7 +854,7 @@ function neuerWohnortFormular(personId) {
   li.className = "wohnort-neu";
   li.innerHTML = `<span class="wohnort-haus">＋ Wohnort hinzufügen</span>
     <span class="wohnort-edit">
-      <input type="text" class="wn-ort" list="wn-orte" placeholder="Ort" value="Innerberg" aria-label="Ort">
+      <input type="text" class="wn-ort" list="wn-orte" placeholder="Ort (z. B. Innerberg)" value="" aria-label="Ort">
       <input type="text" class="wn-nummer" inputmode="numeric" placeholder="Nr." aria-label="Hausnummer">
       <select class="wn-art" aria-label="Art">${Object.entries(STATION_ART).map(([w, t]) => `<option value="${w}"${w === "geboren" ? " selected" : ""}>${t}</option>`).join("")}</select>
       <input type="number" class="wn-jahr" inputmode="numeric" placeholder="Jahr" aria-label="Jahr">

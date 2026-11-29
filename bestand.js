@@ -1,5 +1,5 @@
 // Familienspuren – Partnerschaften, Personen-Zwischenspeicher, Abgleich, Bestandsliste und Suche
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 471
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 472
 
 // ---------- Partnerschaftslogik ----------
 function datumAnzeige(datum) {
@@ -1519,8 +1519,31 @@ function erstellePersonenKarte(p) {
 
 // v443: Fingerabdruck einer Karte – ändert sich nichts, wird die Karte nicht neu befüllt
 // v457: Anzahl weiterführender Links einer Person (für Abzeichen und Sortierung)
+// v472: Die Bestandsliste lädt die Links nicht mit (zu groß) → für Sortierung und 🔗-Abzeichen eigens nachladen
+let linkAnzahlCache = null, linkAnzahlStand = -1, linkAnzahlLaeuft = null;
+async function ladeLinkAnzahlen(force = false) {
+  const stand = typeof datenStand === "number" ? datenStand : 0;
+  if (!force && linkAnzahlCache && linkAnzahlStand === stand) return;
+  if (linkAnzahlLaeuft) return linkAnzahlLaeuft;
+  linkAnzahlLaeuft = (async () => {
+    try {
+      const { data, error } = await alleZeilenLaden(() => sb.from("personen").select("id, weiterfuehrende_links").order("id"));
+      if (error) throw error;
+      const m = new Map();
+      for (const z of data || []) { const n = anzahlAusLinkWert(z.weiterfuehrende_links); if (n) m.set(z.id, n); }
+      linkAnzahlCache = m; linkAnzahlStand = stand;
+    } catch (err) { debugLog(`⚠️ Links nachladen: ${err.message || err}`); }
+    finally { linkAnzahlLaeuft = null; }
+  })();
+  return linkAnzahlLaeuft;
+}
+function anzahlAusLinkWert(v) {
+  if (!v || v === "[]") return 0;
+  try { return (typeof normalisiereWeiterfuehrendeLinks === "function" ? normalisiereWeiterfuehrendeLinks(v) : (Array.isArray(v) ? v : JSON.parse(v))).filter((x) => String(x?.url || "").trim()).length; } catch { return 0; }
+}
 function anzahlWeiterfuehrendeLinks(p) {
   const v = p?.weiterfuehrende_links;
+  if (v === undefined && linkAnzahlCache) return linkAnzahlCache.get(p?.id) || 0;
   if (!v || v === "[]") return 0;
   try { return (typeof normalisiereWeiterfuehrendeLinks === "function" ? normalisiereWeiterfuehrendeLinks(v) : (Array.isArray(v) ? v : JSON.parse(v))).filter((x) => String(x?.url || "").trim()).length; } catch { return 0; }
 }
@@ -1528,7 +1551,7 @@ function personenKartenSignatur(p) {
   const v = personenVerwandtschaftCache.get(p.id);
   const l = typeof stammlinienInfo !== "undefined" ? stammlinienInfo.get(p.id) : null;
   const k = typeof kbUebersicht !== "undefined" ? kbUebersicht.get(p.id) : null;
-  return `${JSON.stringify(p)}|${l ? JSON.stringify(l) : ""}|${k ? JSON.stringify(k) : ""}|${v ? `${v.eltern?.size}/${v.ehePartnerschaften?.size}/${v.kinder?.size}` : ""}|${rolleIstEigentuemer() ? 1 : 0}|${new Date().toDateString()}`;
+  return `${JSON.stringify(p)}|${l ? JSON.stringify(l) : ""}|${k ? JSON.stringify(k) : ""}|${v ? `${v.eltern?.size}/${v.ehePartnerschaften?.size}/${v.kinder?.size}` : ""}|${rolleIstEigentuemer() ? 1 : 0}|${new Date().toDateString()}|${linkAnzahlCache ? linkAnzahlCache.get(p.id) || 0 : ""}`;
 }
 function aktualisierePersonenKarte(karte, p) {
   if (karte.li.hidden) { karte.person = p; karte.veraltet = true; return; }   // v460: verborgene Karte erst beim Anzeigen befüllen
@@ -1945,6 +1968,7 @@ window.partezettelPersonenSuche = function (suchwert) {
 async function aktualisierePersonenSortierung() {
   aktualisierePersonenCacheStatus();
   if (personenSortierung === "schluesselfoto") { try { await ladeSchluesselfotoMetadaten(); } catch {} }   // v447
+  if (personenSortierung === "links") { try { await ladeLinkAnzahlen(); } catch {} }   // v472
   await renderPersonenList(personenCache);
   const feld = document.getElementById("search-input");
   const q = (feld?.value || "").trim();
