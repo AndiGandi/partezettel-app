@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 475
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 476
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -90,7 +90,7 @@ function komfortPersonAnsicht(person) {
       <button type="button" class="btn btn--secondary pv-vorlesen" id="pv-vorlesen">🔊 Vorlesen</button>
       <button type="button" class="btn btn--ghost pv-ich-weg" id="pv-ich-weg" hidden>↔ Wie sind wir verwandt?</button>
     </div>`;
-  box.querySelector("#pv-vorlesen").addEventListener("click", () => vorlesenUmschalten());
+  box.querySelector("#pv-vorlesen").addEventListener("click", (e) => vorlesenUmschalten(null, e.currentTarget));
   box.querySelector("#pv-ich-weg").addEventListener("click", () => { if (ich) void verwandtschaftImStammbaum(ich.id, person.id); });
   vorlesenStopp();
   const zeile = box.querySelector("#pv-ich-zeile");
@@ -116,10 +116,12 @@ function komfortPersonAnsicht(person) {
 // ---------- 🔊 Vorlesen ----------
 let vorlesenAktiv = false, vorlesenHinweisGezeigt = false;
 try { window.speechSynthesis?.getVoices(); window.speechSynthesis?.addEventListener?.("voiceschanged", () => {}); } catch {}   // Safari lädt die Stimmen erst nach
+let vorlesenKnopf = null;   // v476: welcher Knopf gerade „Vorlesen beenden“ zeigt
 function vorlesenStopp() {
   try { window.speechSynthesis?.cancel(); } catch {}
   vorlesenAktiv = false;
-  const b = document.getElementById("pv-vorlesen"); if (b) b.textContent = "🔊 Vorlesen";
+  const b = vorlesenKnopf || document.getElementById("pv-vorlesen"); if (b) b.textContent = "🔊 Vorlesen";
+  vorlesenKnopf = null;
 }
 function vorlesenText() {
   const t = (id) => document.getElementById(id)?.textContent?.trim() || "";
@@ -185,11 +187,11 @@ function maennerStimme(stimmen) {
   const maenner = de.filter((v) => MAENNERSTIMMEN.test(v.name) && !FRAUENSTIMMEN.test(v.name)).sort((a, b) => rang(a) - rang(b));
   return maenner[0] || null;
 }
-function vorlesenUmschalten() {
+function vorlesenUmschalten(text = null, knopf = null) {   // v476: auch für beliebige Texte (Geschichte der Woche)
   const synth = window.speechSynthesis;
   if (!synth || typeof SpeechSynthesisUtterance === "undefined") { alert("Vorlesen wird auf diesem Gerät nicht unterstützt."); return; }
-  if (vorlesenAktiv) { vorlesenStopp(); return; }
-  const u = new SpeechSynthesisUtterance(vorlesenText());
+  if (vorlesenAktiv) { const war = vorlesenKnopf; vorlesenStopp(); if (!knopf || war === knopf) return; }
+  const u = new SpeechSynthesisUtterance(text == null ? vorlesenText() : jahreAlsWorte(text));
   const stimmen = synth.getVoices();
   const mann = maennerStimme(stimmen);
   if (!mann && stimmen.length && !vorlesenHinweisGezeigt) {
@@ -201,7 +203,8 @@ function vorlesenUmschalten() {
   if (!mann) u.pitch = 0.8;   // ohne Männerstimme wenigstens tiefer
   u.onend = u.onerror = () => vorlesenStopp();
   vorlesenAktiv = true;
-  const b = document.getElementById("pv-vorlesen"); if (b) b.textContent = "⏹ Vorlesen beenden";
+  vorlesenKnopf = knopf || document.getElementById("pv-vorlesen");
+  if (vorlesenKnopf) vorlesenKnopf.textContent = "⏹ Vorlesen beenden";
   synth.cancel(); synth.speak(u);
 }
 document.getElementById("pv-close")?.addEventListener("click", vorlesenStopp);
@@ -274,7 +277,8 @@ async function heuteVorJahrenZeigen({ auchLeer = true, scroll = 0, versatz = 0 }
   const h = typeof tagesMonatTag === "function" ? tagesMonatTag() : null;
   const tag = h ? new Date(Date.UTC(h.jahr, h.monat - 1, h.tag + versatz, 11)) : new Date(Date.now() + versatz * 86400000);
   const r = tagesblattAuswerten(d, { leser: zugang?.rolle === "leser", datum: tag });   // v420: ohne Personalisierung
-  if (!r.ereignisse.length && !auchLeer) return false;
+  try { if (typeof geschichtenLaden === "function") { await geschichtenLaden(); r.geschichte = geschichteFuerTag(tag.toISOString().slice(0, 10)); } } catch {}   // v476
+  if (!r.ereignisse.length && !auchLeer && !r.geschichte) return false;
   const f = komfortFenster(`
     <div class="tb-kalenderblatt" aria-hidden="true"><span>${tag.toLocaleDateString("de-AT", { month: "short", timeZone: "Europe/Vienna" }).replace(".", "").toUpperCase()}</span><b>${tag.toLocaleDateString("de-AT", { day: "numeric", timeZone: "Europe/Vienna" }).replace(".", "")}</b></div>
     <h2 class="tour-titel">Tagesblatt</h2>
@@ -559,9 +563,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 475;   // bei jeder Version mit hochzählen
+const APP_VERSION = 476;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [476, ["📰 Geschichte der Woche: jeden Montag eine neue Geschichte aus alten Zeitungen im Tagesblatt und in der Chronik – zum Vorlesen, mit antippbaren Personen aus dem Bestand", "Verwaltung › 📰 Geschichten (nur Eigentümer): Vorrat, Planung je Woche, schon erzählte, Bearbeiten, Geschichten-Paket laden – braucht SQL Paket 16"]],
   [475, ["Verwaltung › 📊 Nutzung (nur Eigentümer): Sitzungen, Zeit je Bereich, verwendete und nie verwendete Funktionen, je Person – braucht SQL Paket 15"]],
   [474, ["Ehedauer: Heiratet ein Ehepartner später noch einmal (z. B. nach einer Scheidung), endet die frühere Ehe jetzt bei beiden Partnern gleich – mit Hinweis „bis zur späteren Ehe …“"]],
   [473, ["Zeitgeschehen: deutlicher Aufklapp-Knopf mit Anzahl der Ereignisse („38 Ereignisse zu Lebzeiten – antippen zum Aufklappen“)"]],

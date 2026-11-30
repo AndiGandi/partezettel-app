@@ -501,6 +501,7 @@ function chronikRendern(r, ziel) {
   const monatsNamen = ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   const maxMonat = Math.max(...r.sterbeMonate, 1);
   const html = [
+    r.geschichte ? karte("📰 Geschichte der Woche", geschichteHtml(r.geschichte, { offen: true, ohneTitel: true }), "chr-breit chr-geschichte") : "",   // v476
     karte("📅 Heute vor … Jahren", `<p class="chr-sub">${chrEsc(r.heuteText)}</p>` + (() => { try { const t = tagesMonatTag(); return kirchenZeileHtml(kirchenjahrTag(t.jahr, t.monat, t.tag)) + mondZeileHtml(MOND.tag(t.jahr, t.monat, t.tag), MOND.ereignisse(t.jahr, t.monat, t.tag)) + namenstagZeileHtml(namenstagFuer(t.md)); } catch { return ""; } })() + (r.heute.length ? `<ul class="heute-liste tb-liste">${r.heute.map((x) => `<li><span class="tb-icon" aria-hidden="true">${x.art === "geheiratet" ? "💍" : x.art === "geboren" ? "🎂" : "🕯️"}</span><span><b>${x.jahr}</b> · vor ${new Date().getFullYear() - x.jahr} Jahren ${x.art === "geheiratet" ? `heirateten ${chrLink(x.p)} und ${chrLink(x.p2)}` : `${x.art === "geboren" ? "wurde" : "starb"} ${chrLink(x.p)}${x.art === "geboren" ? " geboren" : ""}`}</span></li>`).join("")}</ul>` : `<p class="chr-leer">Heute gibt es im Bestand keinen Geburts-, Todes- oder Hochzeitstag.</p>`), "chr-breit"),
     karte("🔢 Zahlen", `<div class="chr-zahlen">
       <div><b>${chrZahl(z.personen)}</b><span>Personen</span></div>
@@ -570,6 +571,7 @@ async function zeigeChronik(neu = false) {
   try {
     const d = await chronikDatenLaden(neu);
     const r = chronikAuswerten(d);
+    try { await geschichtenLaden(neu); r.geschichte = geschichteFuerTag(); } catch { r.geschichte = null; }   // v476
     chronikRendern(r, ziel);
     chronikGezeichnet = zeichenSchluessel();
     if (status) status.textContent = `Stand: ${d.geladen.toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })} · ${chrZahl(d.personen.length)} Personen`;
@@ -1061,6 +1063,7 @@ function tagesblattHtml(r) {
   const nt = r.namenstag;
   return `<p class="tb-datum">${chrEsc(datum)}</p>
     ${kirchenZeileHtml(r.kirche)}
+    ${r.geschichte ? geschichteHtml(r.geschichte) : ""}
     ${mondZeileHtml(r.mond, r.mondEreignisse || [])}
     ${r.regel ? `<p class="tb-regel">🌾 <em>${chrEsc(r.regel)}</em></p>` : ""}
     ${holzRegelnHtml(r.holz)}
@@ -1259,6 +1262,72 @@ function holzRegelnHtml(liste) {
   return `<details class="tb-holz"><summary>Nach alter Regel heute (${liste.length})</summary>${gruppe("Holz")}${gruppe("Haus & Garten")}
     <p class="tb-klein">Überlieferte Holz- und Mondregeln aus dem Silbertal – Brauchtum, keine Empfehlung.</p></details>`;
 }
+
+/* ===================== v476: Geschichte der Woche (ANNO-Abschriften, Paket 16) ===================== */
+// Eigentümer sieht alle Geschichten (Vorrat/geplant/erzählt), alle anderen nur die laufende Woche (über RLS).
+let geschichtenCache = null, geschichtenCacheTag = "", geschichtenLaeuft = null;
+function wienIso(d = new Date()) { return d.toLocaleDateString("en-CA", { timeZone: "Europe/Vienna" }); }   // JJJJ-MM-TT
+function isoPlusTage(iso, n) { const [y, m, t] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, t + n)).toISOString().slice(0, 10); }
+function montagVon(iso) { const [y, m, t] = iso.split("-").map(Number); const wt = new Date(Date.UTC(y, m - 1, t)).getUTCDay(); return isoPlusTage(iso, -((wt + 6) % 7)); }
+async function geschichtenLaden(neu = false) {
+  const heute = wienIso();
+  if (!neu && geschichtenCache && geschichtenCacheTag === heute && geschichtenCacheStand === datenStand) return geschichtenCache;
+  if (geschichtenLaeuft) return geschichtenLaeuft;
+  geschichtenLaeuft = (async () => {
+    try {
+      if (typeof sb === "undefined" || !sb) return [];
+      const { data, error } = await sb.from("geschichten").select("id, titel, text, zeitung, erscheinungsdatum, erscheinungsort, personen, woche_ab, reihenfolge").order("woche_ab", { ascending: true });
+      if (error) { debugLog?.(`ℹ️ Geschichten: ${error.message}`); geschichtenCache = []; }
+      else geschichtenCache = data || [];
+      geschichtenCacheTag = heute; geschichtenCacheStand = datenStand;
+      return geschichtenCache;
+    } catch (e) { geschichtenCache = []; return []; }
+    finally { geschichtenLaeuft = null; }
+  })();
+  return geschichtenLaeuft;
+}
+let geschichtenCacheStand = -1;
+function geschichteFuerTag(iso = wienIso()) {
+  return (geschichtenCache || []).find((g) => g.woche_ab && g.woche_ab <= iso && iso < isoPlusTage(g.woche_ab, 7)) || null;
+}
+function geschichteHerkunft(g) {
+  const datum = g.erscheinungsdatum ? new Date(`${g.erscheinungsdatum}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
+  const teile = [g.zeitung ? `Aus: ${g.zeitung}` : "", g.erscheinungsort || "", datum].filter(Boolean);
+  return teile.join(", ");
+}
+function geschichteTextHtml(g) {
+  // Text als Absätze; die erste Nennung jeder verknüpften Person wird antippbar
+  let html = chrEsc(g.text || "");
+  const personen = Array.isArray(g.personen) ? g.personen : [];
+  const bekannt = new Map((typeof personenCache !== "undefined" ? personenCache : []).map((p) => [p.id, p]));
+  for (const x of personen) {
+    if (!x?.id || !x.nennung || !bekannt.has(x.id)) continue;
+    const n = chrEsc(x.nennung);
+    const i = html.indexOf(n);
+    if (i >= 0) html = `${html.slice(0, i)}<button type="button" class="chr-link geschichte-person" data-pid="${chrEsc(x.id)}">${n}</button>${html.slice(i + n.length)}`;
+  }
+  return html.split(/\n\s*\n/).map((a) => `<p>${a.replace(/\n/g, "<br>")}</p>`).join("");
+}
+function geschichteHtml(g, { offen = false, ohneTitel = false } = {}) {
+  if (!g) return "";
+  const bekannt = new Map((typeof personenCache !== "undefined" ? personenCache : []).map((p) => [p.id, p]));
+  const personen = (Array.isArray(g.personen) ? g.personen : []).filter((x) => x?.id && bekannt.has(x.id));
+  const kopf = ohneTitel ? `<strong>${chrEsc(g.titel)}</strong>` : `📰 <strong>Geschichte der Woche:</strong> ${chrEsc(g.titel)}`;
+  return `<details class="tb-geschichte"${offen ? " open" : ""} data-geschichte="${chrEsc(g.id)}">
+    <summary>${kopf}</summary>
+    ${geschichteHerkunft(g) ? `<p class="geschichte-herkunft">${chrEsc(geschichteHerkunft(g))}</p>` : ""}
+    <div class="geschichte-text">${geschichteTextHtml(g)}</div>
+    <p class="geschichte-knoepfe"><button type="button" class="btn btn--secondary" data-geschichte-vorlesen="${chrEsc(g.id)}">🔊 Vorlesen</button></p>
+    ${personen.length ? `<p class="geschichte-personen">👤 Im Bestand: ${personen.map((x) => chrLink(bekannt.get(x.id))).join(" · ")}</p>` : ""}
+    <p class="tb-klein">Quelle: ANNO – Österreichische Nationalbibliothek</p>
+  </details>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-geschichte-vorlesen]");
+  if (!b) return;
+  const g = (geschichtenCache || []).find((x) => x.id === b.dataset.geschichteVorlesen);
+  if (g && typeof vorlesenUmschalten === "function") vorlesenUmschalten(`${g.titel}. ${geschichteHerkunft(g)}. ${g.text}`, b);
+});
 
 /* ===================== v429: Allgemeine Suche („Alles durchsuchen“) ===================== */
 // Durchsucht Namen, Todesumstand, Notizen, Häuser, Lebensjahre und das Zeitgeschehen.

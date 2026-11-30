@@ -2472,3 +2472,27 @@ body.offline-modus .person-card__audio-toggle,body.offline-modus .person-card__a
 .nb-balken i { display: block; height: 100%; background: #2f6b4b; border-radius: 6px; }
 .nb-wert { font-size: .85rem; color: var(--muted, #6b6b6b); white-space: nowrap; }
 .nutzung-liste li { display: flex; justify-content: space-between; border-bottom: 1px solid #eee8da; padding: .3rem 0; }
+
+/* v476: Geschichte der Woche */
+.tb-geschichte { margin: 10px 0; border: 1px solid #d9cfb8; border-radius: 12px; padding: 8px 12px; background: #fbf8f0; }
+.tb-geschichte > summary { cursor: pointer; padding: 4px 0; line-height: 1.4; }
+.chr-geschichte .tb-geschichte { border: 0; background: none; padding: 0; }
+.geschichte-herkunft { font-style: italic; color: var(--muted, #6b6b6b); margin: 6px 0; }
+.geschichte-text p { margin: 0 0 .7em; line-height: 1.6; font-family: Georgia, "Times New Roman", serif; font-size: 1.03rem; }
+.geschichte-person { font: inherit; font-weight: 600; }
+.geschichte-personen { margin: 8px 0; }
+.geschichte-knoepfe { margin: 8px 0; }
+.gv-liste { list-style: none; margin: 0 0 1rem; padding: 0; }
+.gv-eintrag { border: 1px solid #e4dfd2; border-radius: 10px; padding: 8px 10px; margin: 6px 0; }
+.gv--jetzt { border-color: #2f6b4b; background: #f1f7f2; }
+.gv--erzaehlt { opacity: .8; }
+.gv-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.gv-status { font-size: .9rem; color: var(--muted, #6b6b6b); }
+.gv-info { font-size: .9rem; color: var(--muted, #6b6b6b); margin: 4px 0; }
+.gv-knoepfe { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: 6px; }
+.gv-editor { border: 1px solid #d9cfb8; border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: #fbf8f0; }
+.gv-editor textarea { width: 100%; font-family: Georgia, serif; line-height: 1.5; }
+.gv-zeile { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .5rem; }
+.gv-personen { list-style: none; padding: 0; margin: 4px 0; }
+.gv-personen li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 4px 0; }
+.geschichten-datei { cursor: pointer; }

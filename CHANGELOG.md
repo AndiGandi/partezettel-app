@@ -2,6 +2,7 @@
 
 Neueste zuerst. Früher stand diese Liste als Kommentar am Anfang von app.js.
 
+- v476: Geschichte der Woche (Paket 16: geschichten + geschichten_quelle, RLS: Leser nur laufende Woche, Link nur Eigentümer). chronik.js: geschichtenLaden/geschichteFuerTag/geschichteHtml (Tagesblatt zugeklappt, Chronik-Karte offen, Personen-Nennungen als chr-link, Vorlesen). komfort.js: vorlesenUmschalten(text, knopf) allgemein. pruefung.js: Verwaltung › Geschichten (Gruppen diese Woche/geplant/Vorrat/erzählt, Woche wählen, ↑↓, Vorrat einplanen, Editor mit Personensuche, Paket „familienspuren-geschichten“). Neuer Test geschichten_test.py.
 - v475: Nutzungserfassung (pruefung.js, NUTZUNG): je Sitzung eine Zeile in „nutzung“ (Paket 15) mit Dauer, Sekunden je Bereich (Reiter/Personenansicht/Tagesblatt, Leerlauf >2 min zählt nicht), Funktionszähler (Klick-Selektoren, Suche je Sitzung einmal, openPersonDetail/heuteVorJahrenZeigen umhüllt); Upsert beim Wegschalten und alle 5 min; ohne Tabelle 1 Tag Pause. Verwaltung › Nutzung mit Kacheln, Balken, Funktionen, „nie verwendet“, je Person. Keine Personen/Suchbegriffe/IP. Neuer Test nutzung_test.py.
 - v474: Personenansicht/Ehepartner: Ehen der Partner werden mitgeladen (ehenDerPartner), damit eine spätere Ehe des Partners die frühere auch in der Ansicht des anderen Partners beendet; Zusatz „(bis zur späteren Ehe JJJJ)“. Neuer Test ehe_dauer_test.py.
 - v473: Zeitgeschehen-Kopf als gut sichtbarer Aufklapp-Knopf (runder Pfeil, Rahmen, Hinweis mit Anzahl), Test feinschliff472_test.py erweitert.

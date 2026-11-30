@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 475
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 476
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 475
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 476
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -543,3 +543,198 @@ async function nutzungAuswertungZeigen() {
 }
 document.getElementById("nutzung-laden")?.addEventListener("click", nutzungAuswertungZeigen);
 document.getElementById("nutzung-zeitraum")?.addEventListener("change", nutzungAuswertungZeigen);
+
+
+/* ===================== v476: Geschichten der Woche – Verwaltung (nur Eigentümer) ===================== */
+let gvListe = [], gvQuellen = new Map();
+function gvMeldung(t, fehler = false) { const m = document.getElementById("geschichten-meldung"); if (m) { m.textContent = t || ""; m.classList.toggle("is-error", !!fehler); } }
+function gvStatus(g, heute) {
+  if (!g.woche_ab) return { art: "vorrat", text: "Vorrat – noch nicht eingeplant", rang: 2 };
+  const bis = isoPlusTage(g.woche_ab, 6);
+  const f = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+  if (g.woche_ab <= heute && heute <= bis) return { art: "jetzt", text: `▶︎ läuft diese Woche (${f(g.woche_ab)}–${f(bis)})`, rang: 0 };
+  if (g.woche_ab > heute) return { art: "geplant", text: `📅 geplant ab ${f(g.woche_ab)}`, rang: 1 };
+  return { art: "erzaehlt", text: `✓ erzählt ${f(g.woche_ab)}–${f(bis)}`, rang: 3 };
+}
+async function geschichtenVerwaltungLaden() {
+  const ziel = document.getElementById("geschichten-liste");
+  if (!ziel) return;
+  ziel.innerHTML = '<p class="capture-status">Wird geladen …</p>';
+  const [g, q] = await Promise.all([
+    sb.from("geschichten").select("*").order("woche_ab", { ascending: true }),
+    sb.from("geschichten_quelle").select("geschichte_id, link, notiz"),
+  ]);
+  if (g.error) {
+    ziel.innerHTML = `<p class="capture-status">${/does not exist|relation|schema cache/i.test(g.error.message) ? "Die Geschichten sind noch nicht eingerichtet (SQL Paket 16 ausführen)." : `Fehler: ${escapeHtml(g.error.message)}`}</p>`;
+    return;
+  }
+  gvListe = g.data || [];
+  gvQuellen = new Map((q.data || []).map((x) => [x.geschichte_id, x]));
+  geschichtenCache = null;   // Anzeige im Tagesblatt/Chronik beim nächsten Mal neu laden
+  gvRendern();
+}
+function gvRendern() {
+  const ziel = document.getElementById("geschichten-liste");
+  if (!ziel) return;
+  const heute = wienIso();
+  if (!gvListe.length) { ziel.innerHTML = '<p class="capture-status">Noch keine Geschichten. Lege eine an oder lade ein Geschichten-Paket.</p>'; return; }
+  const sortiert = gvListe.map((g) => ({ g, s: gvStatus(g, heute) })).sort((a, b) => a.s.rang - b.s.rang
+    || (a.s.art === "erzaehlt" ? String(b.g.woche_ab).localeCompare(String(a.g.woche_ab)) : a.s.art === "vorrat" ? a.g.reihenfolge - b.g.reihenfolge : String(a.g.woche_ab).localeCompare(String(b.g.woche_ab))));
+  const gruppen = [["jetzt", "Diese Woche"], ["geplant", "Geplant"], ["vorrat", "Vorrat"], ["erzaehlt", "Schon erzählt"]];
+  ziel.innerHTML = gruppen.map(([art, titel]) => {
+    const l = sortiert.filter((x) => x.s.art === art);
+    if (!l.length) return "";
+    return `<h4>${titel} (${l.length})</h4><ul class="gv-liste">${l.map(({ g, s }) => {
+      const link = gvQuellen.get(g.id)?.link;
+      const pers = Array.isArray(g.personen) ? g.personen.length : 0;
+      return `<li class="gv-eintrag gv--${art}" data-gid="${escapeHtml(g.id)}">
+        <div class="gv-kopf"><strong>${escapeHtml(g.titel)}</strong><span class="gv-status">${escapeHtml(s.text)}</span></div>
+        <div class="gv-info">${escapeHtml(geschichteHerkunft(g) || "ohne Herkunft")} · ${(g.text || "").length.toLocaleString("de-AT")} Zeichen${pers ? ` · 👤 ${pers}` : ""}${link ? ` · <a href="${escapeHtml(link)}" target="_blank" rel="noopener">🔗 ANNO</a>` : ""}</div>
+        <div class="gv-knoepfe">
+          <label class="gv-woche">Woche ab <select data-gv-woche>${gvWochenOptionen(g.woche_ab)}</select></label>
+          ${art === "vorrat" ? `<button type="button" class="btn btn--secondary" data-gv-hoch title="im Vorrat nach vorne">↑</button><button type="button" class="btn btn--secondary" data-gv-runter title="im Vorrat nach hinten">↓</button>` : ""}
+          <button type="button" class="btn btn--secondary" data-gv-bearbeiten>✏️ Bearbeiten</button>
+          <button type="button" class="btn btn--secondary" data-gv-loeschen>🗑️</button>
+        </div></li>`; }).join("")}</ul>`;
+  }).join("");
+}
+function gvWochenOptionen(aktuell) {
+  const heute = wienIso(), mo = montagVon(heute);
+  const belegt = new Set(gvListe.map((g) => g.woche_ab).filter(Boolean));
+  const f = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const opts = [`<option value="">Vorrat</option>`];
+  if (aktuell && aktuell < mo) opts.push(`<option value="${aktuell}" selected>${f(aktuell)} (vorbei)</option>`);
+  for (let i = 0; i < 52; i++) {
+    const w = isoPlusTage(mo, 7 * i);
+    if (belegt.has(w) && w !== aktuell) continue;
+    opts.push(`<option value="${w}"${w === aktuell ? " selected" : ""}>${f(w)}${i === 0 ? " (diese Woche)" : ""}</option>`);
+  }
+  return opts.join("");
+}
+async function gvSpeichern(id, aenderung) {
+  const { error } = await sb.from("geschichten").update(aenderung).eq("id", id);
+  if (error) { gvMeldung(`Speichern fehlgeschlagen: ${error.message}`, true); return false; }
+  return true;
+}
+async function gvEinplanen() {
+  const heute = wienIso();
+  let w = montagVon(heute);
+  const belegt = new Set(gvListe.map((g) => g.woche_ab).filter(Boolean));
+  const vorrat = gvListe.filter((g) => !g.woche_ab).sort((a, b) => a.reihenfolge - b.reihenfolge);
+  if (!vorrat.length) { gvMeldung("Kein Vorrat zum Einplanen."); return; }
+  let n = 0;
+  for (const g of vorrat) {
+    while (belegt.has(w)) w = isoPlusTage(w, 7);
+    if (await gvSpeichern(g.id, { woche_ab: w })) { belegt.add(w); n++; }
+  }
+  gvMeldung(`${n} Geschichte${n === 1 ? "" : "n"} eingeplant.`);
+  await geschichtenVerwaltungLaden();
+}
+function gvEditor(g = null) {
+  const box = document.getElementById("geschichten-editor");
+  if (!box) return;
+  const q = g ? gvQuellen.get(g.id) || {} : {};
+  let personen = Array.isArray(g?.personen) ? g.personen.map((x) => ({ ...x })) : [];
+  box.hidden = false;
+  box.innerHTML = `<div class="gv-editor">
+    <h4>${g ? "Geschichte bearbeiten" : "Neue Geschichte"}</h4>
+    <label class="field"><span>Titel</span><input type="text" id="gv-titel" maxlength="200" value="${escapeHtml(g?.titel || "")}"></label>
+    <div class="gv-zeile">
+      <label class="field"><span>Zeitung</span><input type="text" id="gv-zeitung" maxlength="120" placeholder="z. B. Vorarlberger Volksblatt" value="${escapeHtml(g?.zeitung || "")}"></label>
+      <label class="field"><span>Erscheinungsdatum</span><input type="date" id="gv-datum" value="${escapeHtml(g?.erscheinungsdatum || "")}"></label>
+      <label class="field"><span>Erscheinungsort (optional)</span><input type="text" id="gv-ort" maxlength="80" value="${escapeHtml(g?.erscheinungsort || "")}"></label>
+    </div>
+    <label class="field"><span>Text (Leerzeile = neuer Absatz)</span><textarea id="gv-text" rows="12">${escapeHtml(g?.text || "")}</textarea></label>
+    <label class="field"><span>Link zu ANNO (nur für dich sichtbar)</span><input type="url" id="gv-link" maxlength="1000" placeholder="https://anno.onb.ac.at/…" value="${escapeHtml(q.link || "")}"></label>
+    <div class="field"><span>Personen aus dem Bestand</span><ul id="gv-personen" class="gv-personen"></ul><div id="gv-person-suche"></div></div>
+    <div class="gv-knoepfe"><button type="button" class="btn btn--primary" id="gv-speichern">Speichern</button><button type="button" class="btn btn--secondary" id="gv-abbrechen">Abbrechen</button></div>
+  </div>`;
+  const zeigePersonen = () => {
+    const ul = box.querySelector("#gv-personen");
+    ul.innerHTML = personen.map((x, i) => `<li><span>${escapeHtml(typeof treePersonLabel === "function" ? treePersonLabel(x.id) : x.id)}</span>
+      <label>im Text als <input type="text" data-gv-nennung="${i}" value="${escapeHtml(x.nennung || "")}" placeholder="so wie im Text geschrieben"></label>
+      <button type="button" class="btn btn--secondary" data-gv-person-weg="${i}">×</button></li>`).join("") || '<li class="capture-status">Noch keine – unten suchen und hinzufügen.</li>';
+  };
+  zeigePersonen();
+  box.querySelector("#gv-personen").addEventListener("input", (e) => { const i = e.target.dataset.gvNennung; if (i != null) personen[Number(i)].nennung = e.target.value; });
+  box.querySelector("#gv-personen").addEventListener("click", (e) => { const i = e.target.closest("[data-gv-person-weg]")?.dataset.gvPersonWeg; if (i != null) { personen.splice(Number(i), 1); zeigePersonen(); } });
+  if (typeof personSucheAufbauen === "function") personSucheAufbauen(box.querySelector("#gv-person-suche"), (p) => {
+    if (!personen.some((x) => x.id === p.id)) personen.push({ id: p.id, nennung: `${p.vorname || ""} ${p.nachname || ""}`.trim() });
+    zeigePersonen();
+  }, "Person suchen und hinzufügen …");
+  box.querySelector("#gv-abbrechen").addEventListener("click", () => { box.hidden = true; box.innerHTML = ""; });
+  box.querySelector("#gv-speichern").addEventListener("click", async () => {
+    const wert = (id) => box.querySelector(id).value.trim();
+    const zeile = { titel: wert("#gv-titel"), text: box.querySelector("#gv-text").value.replace(/\r\n/g, "\n").trim(), zeitung: wert("#gv-zeitung") || null,
+      erscheinungsdatum: wert("#gv-datum") || null, erscheinungsort: wert("#gv-ort") || null, personen: personen.filter((x) => x.id) };
+    if (!zeile.titel || !zeile.text) { gvMeldung("Titel und Text sind nötig.", true); return; }
+    let id = g?.id;
+    if (id) { if (!(await gvSpeichern(id, zeile))) return; }
+    else {
+      zeile.reihenfolge = Math.max(0, ...gvListe.map((x) => x.reihenfolge || 0)) + 1;
+      const { data, error } = await sb.from("geschichten").insert(zeile).select("id").single();
+      if (error) { gvMeldung(`Anlegen fehlgeschlagen: ${error.message}`, true); return; }
+      id = data.id;
+    }
+    const link = wert("#gv-link");
+    const { error: qe } = await sb.from("geschichten_quelle").upsert({ geschichte_id: id, link: link || null }, { onConflict: "geschichte_id" });
+    if (qe) debugLog?.(`ℹ️ Geschichten-Quelle: ${qe.message}`);
+    box.hidden = true; box.innerHTML = "";
+    gvMeldung("Gespeichert.");
+    await geschichtenVerwaltungLaden();
+  });
+  box.querySelector("#gv-titel").focus();
+}
+async function gvPaketLaden(datei) {
+  try {
+    const paket = JSON.parse(await datei.text());
+    const liste = paket?.format === "familienspuren-geschichten" && Array.isArray(paket.geschichten) ? paket.geschichten : null;
+    if (!liste) { gvMeldung("Das ist kein Geschichten-Paket (format „familienspuren-geschichten“).", true); return; }
+    const schon = new Set(gvListe.map((g) => `${g.titel}|${g.erscheinungsdatum || ""}`));
+    const bekannt = new Set((typeof personenCache !== "undefined" ? personenCache : []).map((p) => p.id));
+    let reihe = Math.max(0, ...gvListe.map((x) => x.reihenfolge || 0));
+    let neu = 0, doppelt = 0, ohnePerson = 0;
+    for (const x of liste) {
+      if (!x?.titel || !x?.text) continue;
+      if (schon.has(`${x.titel}|${x.erscheinungsdatum || ""}`)) { doppelt++; continue; }
+      const personen = (Array.isArray(x.personen) ? x.personen : []).filter((p) => { const ok = p?.id && bekannt.has(p.id); if (!ok) ohnePerson++; return ok; }).map((p) => ({ id: p.id, nennung: String(p.nennung || "").slice(0, 200) }));
+      const zeile = { titel: String(x.titel).slice(0, 200), text: String(x.text), zeitung: x.zeitung || null, erscheinungsdatum: x.erscheinungsdatum || null, erscheinungsort: x.erscheinungsort || null, personen, reihenfolge: ++reihe };
+      const { data, error } = await sb.from("geschichten").insert(zeile).select("id").single();
+      if (error) { gvMeldung(`Fehler bei „${x.titel}“: ${error.message}`, true); break; }
+      if (x.quelle_link) await sb.from("geschichten_quelle").upsert({ geschichte_id: data.id, link: String(x.quelle_link).slice(0, 1000) }, { onConflict: "geschichte_id" });
+      neu++;
+    }
+    gvMeldung(`${neu} Geschichte${neu === 1 ? "" : "n"} in den Vorrat übernommen${doppelt ? ` · ${doppelt} schon vorhanden` : ""}${ohnePerson ? ` · ${ohnePerson} Personenverweis(e) nicht im Bestand` : ""}.`);
+    await geschichtenVerwaltungLaden();
+  } catch (e) { gvMeldung(`Paket konnte nicht gelesen werden: ${e.message || e}`, true); }
+}
+document.getElementById("geschichten-laden")?.addEventListener("click", geschichtenVerwaltungLaden);
+document.getElementById("geschichten-neu")?.addEventListener("click", () => gvEditor(null));
+document.getElementById("geschichten-einplanen")?.addEventListener("click", gvEinplanen);
+document.getElementById("geschichten-datei")?.addEventListener("change", (e) => { const f = e.target.files?.[0]; if (f) void gvPaketLaden(f); e.target.value = ""; });
+document.querySelector('[data-pruefen-zu="geschichten-box"]')?.addEventListener("click", () => { if (!gvListe.length) void geschichtenVerwaltungLaden(); });
+document.getElementById("geschichten-liste")?.addEventListener("change", async (e) => {
+  const sel = e.target.closest("[data-gv-woche]"); if (!sel) return;
+  const id = e.target.closest("[data-gid]")?.dataset.gid;
+  if (id && await gvSpeichern(id, { woche_ab: sel.value || null })) { gvMeldung(sel.value ? "Woche festgelegt." : "Zurück in den Vorrat."); await geschichtenVerwaltungLaden(); }
+});
+document.getElementById("geschichten-liste")?.addEventListener("click", async (e) => {
+  const li = e.target.closest("[data-gid]"); if (!li) return;
+  const g = gvListe.find((x) => x.id === li.dataset.gid); if (!g) return;
+  if (e.target.closest("[data-gv-bearbeiten]")) { gvEditor(g); document.getElementById("geschichten-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  if (e.target.closest("[data-gv-loeschen]")) {
+    if (!confirm(`„${g.titel}“ endgültig löschen?`)) return;
+    const { error } = await sb.from("geschichten").delete().eq("id", g.id);
+    gvMeldung(error ? `Löschen fehlgeschlagen: ${error.message}` : "Gelöscht.", !!error);
+    await geschichtenVerwaltungLaden(); return;
+  }
+  const hoch = e.target.closest("[data-gv-hoch]"), runter = e.target.closest("[data-gv-runter]");
+  if (hoch || runter) {
+    const vorrat = gvListe.filter((x) => !x.woche_ab).sort((a, b) => a.reihenfolge - b.reihenfolge);
+    const i = vorrat.findIndex((x) => x.id === g.id), j = hoch ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= vorrat.length) return;
+    const a = vorrat[i], b = vorrat[j], ra = a.reihenfolge, rb = b.reihenfolge === ra ? ra + (hoch ? -1 : 1) : b.reihenfolge;
+    await gvSpeichern(a.id, { reihenfolge: rb }); await gvSpeichern(b.id, { reihenfolge: ra });
+    await geschichtenVerwaltungLaden();
+  }
+});

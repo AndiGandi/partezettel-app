@@ -1,5 +1,5 @@
 // Familienspuren – Partnerschaften, Personen-Zwischenspeicher, Abgleich, Bestandsliste und Suche
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 475
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 476
 
 // ---------- Partnerschaftslogik ----------
 function datumAnzeige(datum) {
