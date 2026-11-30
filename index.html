@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 474 -->
+    <!-- Version 475 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=474">
+<link rel="stylesheet" href="style.css?v=475">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -113,7 +113,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 474</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 475</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -730,6 +730,7 @@
       <button type="button" class="btn btn--secondary" data-pruefen-zu="pruefen-luecken">🧩 Lücken &amp; Inseln</button>
       <button type="button" class="btn btn--secondary" data-pruefen-zu="papierkorb-box">🗑️ Papierkorb</button>
       <button type="button" class="btn btn--secondary" data-pruefen-zu="verlauf-protokoll">🕘 Änderungsprotokoll</button>
+      <button type="button" class="btn btn--secondary" data-pruefen-zu="nutzung-box">📊 Nutzung</button>
     </nav>
     <fieldset class="field-group" id="pruef-box">
       <legend>🔍 Datenprüfung</legend>
@@ -755,6 +756,13 @@
       <p class="capture-status">Gelöschte Personen, Ehen, Kinder-Zuordnungen, Fotos und Sprachnotizen. Zusammengehöriges wird gemeinsam wiederhergestellt.</p>
       <p id="papierkorb-meldung" class="form-message"></p>
       <ol id="papierkorb-liste" class="pk-liste"></ol>
+    </fieldset>
+    <fieldset class="field-group" id="nutzung-box">
+      <legend>📊 Nutzung</legend>
+      <p class="capture-status">Wie lange und wo die App genutzt wird – je Sitzung Dauer, Zeit je Bereich und verwendete Funktionen. Keine angesehenen Personen, keine Suchbegriffe, keine IP-Adresse. Nur du siehst das; Einträge älter als 12 Monate werden automatisch gelöscht (SQL Paket 15).</p>
+      <div class="pruef-kopf"><label class="field"><span>Zeitraum</span><select id="nutzung-zeitraum"><option value="7">letzte 7 Tage</option><option value="30" selected>letzte 30 Tage</option><option value="90">letzte 3 Monate</option><option value="366">letzte 12 Monate</option></select></label>
+        <button type="button" id="nutzung-laden" class="btn btn--secondary">📊 Auswertung anzeigen</button></div>
+      <div id="nutzung-auswertung"></div>
     </fieldset>
     <fieldset class="field-group" id="verlauf-protokoll">
       <legend>🕘 Änderungsprotokoll</legend>
@@ -1111,18 +1119,18 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=474"></script>
+<script src="hinweise.js?v=475"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=474"></script>
-<script src="erfassung.js?v=474"></script>
-<script src="bestand.js?v=474"></script>
-<script src="person.js?v=474"></script>
-<script src="export.js?v=474"></script>
-<script src="stammbaum.js?v=474"></script>
-<script src="import.js?v=474"></script>
-<script src="komfort.js?v=474"></script>
-<script src="chronik.js?v=474"></script>
-<script src="pruefung.js?v=474"></script>
-<script src="partezettel_ki.js?v=474"></script>
+<script src="grundlagen.js?v=475"></script>
+<script src="erfassung.js?v=475"></script>
+<script src="bestand.js?v=475"></script>
+<script src="person.js?v=475"></script>
+<script src="export.js?v=475"></script>
+<script src="stammbaum.js?v=475"></script>
+<script src="import.js?v=475"></script>
+<script src="komfort.js?v=475"></script>
+<script src="chronik.js?v=475"></script>
+<script src="pruefung.js?v=475"></script>
+<script src="partezettel_ki.js?v=475"></script>
 </body>
 </html>

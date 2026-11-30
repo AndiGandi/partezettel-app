@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 474
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 475
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 474
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 475
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -398,3 +398,148 @@ async function zusammenfuehrenMonatErgaenzen(bleibtId, wegPersonen) {
     }
   } catch (err) { debugLog(`⚠️ Monat beim Zusammenführen: ${err.message || err}`); }
 }
+
+/* ===================== v475: Nutzung erfassen (Paket 15) – nur der Eigentümer sieht die Auswertung ===================== */
+// Je Sitzung EINE Zeile: Dauer, Sekunden je Bereich, Zähler je Funktion. Keine Personen, keine Suchbegriffe, keine IP.
+// Geschrieben wird beim Wegschalten/Verlassen und spätestens alle 5 Minuten (Aktualisieren derselben Zeile).
+const NUTZUNG = (() => {
+  const AUS_KEY = "fs-nutzung-aus-bis";       // Tabelle fehlt → einen Tag lang nicht mehr versuchen
+  const TAKT = 5;                              // Sekunden
+  const RUHE = 120;                            // ohne Bedienung länger als 2 Minuten → nicht mitzählen
+  const sitzung = (crypto?.randomUUID?.() || `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`).replace(/-/g, "").slice(0, 32);
+  const beginn = new Date().toISOString();
+  const bereiche = {}, funktionen = {};
+  let dauer = 0, letzteBedienung = Date.now(), angelegt = false, schreibtGerade = false, geaendertSeitSchreiben = false, letztesSchreiben = Date.now();
+  const aus = () => { try { return Number(localStorage.getItem(AUS_KEY) || 0) > Date.now(); } catch { return false; } };
+  function bereichJetzt() {
+    if (document.getElementById("person-view-overlay") && !document.getElementById("person-view-overlay").hidden) return "Personenansicht";
+    if (document.querySelector("#komfort-overlay:not([hidden]) .komfort-fenster--heute")) return "Tagesblatt";
+    const t = document.querySelector(".tab-btn.is-active");
+    return (t?.textContent || "Start").trim().slice(0, 30);
+  }
+  function zaehle(name) { if (!name) return; funktionen[name] = Math.min(9999, (funktionen[name] || 0) + 1); geaendertSeitSchreiben = true; }
+  ["pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => document.addEventListener(ev, () => { letzteBedienung = Date.now(); }, { passive: true, capture: true }));
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (Date.now() - letzteBedienung > RUHE * 1000) return;
+    const b = bereichJetzt();
+    bereiche[b] = (bereiche[b] || 0) + TAKT; dauer += TAKT; geaendertSeitSchreiben = true;
+    if (Date.now() - letztesSchreiben > 5 * 60 * 1000) void schreiben();
+  }, TAKT * 1000);
+  // Funktionen über Klicks erkennen (nur Art der Funktion, nie Inhalte)
+  const KLICKS = [
+    ["#pv-vorlesen", "Vorlesen"], ["#pv-ich-weg", "Wie sind wir verwandt?"], ["#pv-edit", "Bearbeiten geöffnet"],
+    ["[data-tb-schritt]", "Tagesblatt geblättert"], ["#pv-zeit-details > summary", "Zeitgeschehen aufgeklappt"], [".tb-holz > summary", "Alte Regeln aufgeklappt"],
+    [".chr-link", "Person aus Chronik/Tagesblatt"], ["#chronik-tagesblatt", "Tagesblatt geöffnet"], ["#tree-ohne-toggle", "Stammbaum: ohne Datenblatt"],
+    ["#tree-view-classic", "Stammbaum: Familie"], ["#tree-view-cards", "Stammbaum: Generationen"], ["#tree-view-pedigree", "Stammbaum: Ahnentafel"], ["#tree-view-descendants", "Stammbaum: Nachkommen"],
+    ["#tree-luecken-open", "Lücken & Inseln"], ["#app-zurueck", "Zurück-Knopf"], ["#alles-suchen-btn", "Allgemeine Suche"],
+    ["[data-rel-person]", "Stammbaum: Karte angetippt"], [".tab-btn", null],
+  ];
+  document.addEventListener("click", (e) => {
+    for (const [sel, name] of KLICKS) {
+      const el = e.target.closest?.(sel);
+      if (!el) continue;
+      zaehle(name || `Reiter: ${(el.textContent || "").trim().slice(0, 20)}`);
+      break;
+    }
+  }, { capture: true });
+  const einmal = new Set();
+  document.addEventListener("input", (e) => {
+    const id = e.target?.id || "";
+    const name = id === "search-input" ? "Suche im Bestand" : id === "chr-suche-feld" ? "Suche in der Chronik" : id === "tree-person-search" ? "Suche im Stammbaum" : "";
+    if (name && !einmal.has(name)) { einmal.add(name); zaehle(name); }   // je Sitzung einmal – Suchbegriffe werden nie gespeichert
+  }, { capture: true });
+  document.addEventListener("change", (e) => { if (e.target?.id === "personen-sortierung") zaehle(`Sortierung: ${e.target.selectedOptions?.[0]?.textContent?.trim().slice(0, 30) || e.target.value}`); }, { capture: true });
+  // Wichtige Aufrufe direkt mitzählen (auch wenn sie nicht über einen Klick kommen)
+  function umhuellen(fnName, name) {
+    const alt = window[fnName];
+    if (typeof alt !== "function" || alt.__nutzung) return;
+    const neu = function (...args) { zaehle(name); return alt.apply(this, args); };
+    neu.__nutzung = true;
+    window[fnName] = neu;
+  }
+  setTimeout(() => { umhuellen("openPersonDetail", "Person angesehen"); umhuellen("heuteVorJahrenZeigen", "Tagesblatt angezeigt"); }, 0);
+
+  async function schreiben() {
+    if (schreibtGerade || !geaendertSeitSchreiben || dauer < TAKT) return;
+    if (aus() || typeof sb === "undefined" || !sb) return;
+    if ((typeof zugang !== "undefined" && zugang?.vorschau) || (typeof offlineModus !== "undefined" && offlineModus)) return;
+    schreibtGerade = true; geaendertSeitSchreiben = false; letztesSchreiben = Date.now();
+    try {
+      const g = typeof geraetBeschreibung === "function" ? geraetBeschreibung() : { geraet: "" };
+      const zeile = {
+        sitzung, beginn, dauer_s: Math.min(86400, dauer),
+        rolle: (typeof zugang !== "undefined" && (zugang?.echteRolle || zugang?.rolle)) || null,
+        geraet: `${g.geraet || ""}${g.app ? " (App)" : ""}`.slice(0, 40),
+        app_version: String(typeof APP_VERSION !== "undefined" ? APP_VERSION : "").slice(0, 10),
+        bereiche, funktionen, aktualisiert: new Date().toISOString(),
+      };
+      const { error } = await sb.from("nutzung").upsert(zeile, { onConflict: "user_id,sitzung", ignoreDuplicates: false });
+      if (error) {
+        if (/does not exist|relation|schema cache|nutzung/i.test(error.message || "")) { try { localStorage.setItem(AUS_KEY, String(Date.now() + 86400000)); } catch {} }
+        debugLog?.(`ℹ️ Nutzung: ${error.message}`);
+        geaendertSeitSchreiben = true;
+      } else angelegt = true;
+    } catch (err) { debugLog?.(`ℹ️ Nutzung: ${err.message || err}`); geaendertSeitSchreiben = true; }
+    finally { schreibtGerade = false; }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void schreiben(); });
+  window.addEventListener("pagehide", () => { void schreiben(); });
+  return { zaehle, schreiben, stand: () => ({ sitzung, dauer, bereiche: { ...bereiche }, funktionen: { ...funktionen }, angelegt }) };
+})();
+
+// ---- Auswertung in der Verwaltung (nur Eigentümer) ----
+async function nutzungAuswertungZeigen() {
+  const ziel = document.getElementById("nutzung-auswertung");
+  if (!ziel) return;
+  const tage = Number(document.getElementById("nutzung-zeitraum")?.value || 30);
+  ziel.innerHTML = '<p class="capture-status">Wird geladen …</p>';
+  const seit = new Date(Date.now() - tage * 86400000).toISOString();
+  const [nr, bp] = await Promise.all([
+    sb.from("nutzung").select("user_id, beginn, dauer_s, rolle, geraet, bereiche, funktionen").gte("beginn", seit).order("beginn", { ascending: false }).limit(5000),
+    sb.from("benutzerprofil").select("user_id, anzeigename"),
+  ]);
+  if (nr.error) {
+    ziel.innerHTML = `<p class="capture-status">${/does not exist|relation|schema cache/i.test(nr.error.message) ? "Die Nutzungserfassung ist noch nicht eingerichtet (SQL Paket 15 ausführen)." : `Fehler: ${escapeHtml(nr.error.message)}`}</p>`;
+    return;
+  }
+  const z = nr.data || [];
+  if (!z.length) { ziel.innerHTML = '<p class="capture-status">Im gewählten Zeitraum noch keine Einträge.</p>'; return; }
+  const namen = new Map((bp.data || []).map((x) => [x.user_id, x.anzeigename || "?"]));
+  const min = (s) => (s >= 3600 ? `${(s / 3600).toLocaleString("de-AT", { maximumFractionDigits: 1 })} h` : `${Math.max(1, Math.round(s / 60))} min`);
+  const summe = (feld) => { const m = new Map(); for (const r of z) for (const [k, v] of Object.entries(r[feld] || {})) m.set(k, (m.get(k) || 0) + Number(v || 0)); return [...m].sort((a, b) => b[1] - a[1]); };
+  const gesamt = z.reduce((s, r) => s + (r.dauer_s || 0), 0);
+  const bereiche = summe("bereiche"), funktionen = summe("funktionen");
+  const maxB = bereiche[0]?.[1] || 1;
+  // je Person
+  const jePerson = new Map();
+  for (const r of z) {
+    const p = jePerson.get(r.user_id) || { n: 0, s: 0, rolle: r.rolle, letzt: r.beginn, geraete: new Set(), b: new Map() };
+    p.n++; p.s += r.dauer_s || 0; if (r.geraet) p.geraete.add(r.geraet); if (r.beginn > p.letzt) p.letzt = r.beginn;
+    for (const [k, v] of Object.entries(r.bereiche || {})) p.b.set(k, (p.b.get(k) || 0) + Number(v || 0));
+    jePerson.set(r.user_id, p);
+  }
+  const personen = [...jePerson].sort((a, b) => b[1].s - a[1].s);
+  // bekannte Funktionen, die nie verwendet wurden
+  const alleFunktionen = ["Vorlesen", "Wie sind wir verwandt?", "Tagesblatt angezeigt", "Tagesblatt geblättert", "Zeitgeschehen aufgeklappt", "Alte Regeln aufgeklappt", "Lücken & Inseln", "Allgemeine Suche", "Stammbaum: Ahnentafel", "Stammbaum: Nachkommen", "Stammbaum: Generationen", "Stammbaum: ohne Datenblatt", "Suche in der Chronik"];
+  const nie = alleFunktionen.filter((f) => !funktionen.some(([k]) => k === f));
+  ziel.innerHTML = `
+    <div class="nutzung-kacheln">
+      <div><b>${z.length}</b><span>Sitzungen</span></div>
+      <div><b>${jePerson.size}</b><span>Personen</span></div>
+      <div><b>${min(gesamt)}</b><span>Nutzungszeit</span></div>
+      <div><b>${min(gesamt / z.length)}</b><span>je Sitzung</span></div>
+    </div>
+    <h4>Wo die Zeit verbracht wird</h4>
+    <ul class="nutzung-balken">${bereiche.map(([k, v]) => `<li><span class="nb-name">${escapeHtml(k)}</span><span class="nb-balken"><i style="width:${Math.max(2, Math.round(v / maxB * 100))}%"></i></span><span class="nb-wert">${min(v)} · ${Math.round(v / Math.max(1, gesamt) * 100)} %</span></li>`).join("")}</ul>
+    <h4>Verwendete Funktionen</h4>
+    <ul class="nutzung-liste">${funktionen.slice(0, 30).map(([k, v]) => `<li><span>${escapeHtml(k)}</span><b>${v}×</b></li>`).join("")}</ul>
+    ${nie.length ? `<p class="capture-status">Im Zeitraum <strong>nie</strong> verwendet: ${nie.map(escapeHtml).join(", ")}</p>` : ""}
+    <h4>Je Person</h4>
+    <table class="protokoll-tabelle"><thead><tr><th>Wer</th><th>Rolle</th><th>Sitzungen</th><th>Zeit</th><th>Am liebsten</th><th>Zuletzt</th></tr></thead><tbody>
+    ${personen.map(([u, p]) => { const lieb = [...p.b].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k).join(", ");
+      return `<tr><td>${escapeHtml(namen.get(u) || "?")}</td><td>${escapeHtml(p.rolle || "")}</td><td>${p.n}</td><td>${min(p.s)}</td><td>${escapeHtml(lieb)}</td><td>${new Date(p.letzt).toLocaleDateString("de-AT")}</td></tr>`; }).join("")}
+    </tbody></table>`;
+}
+document.getElementById("nutzung-laden")?.addEventListener("click", nutzungAuswertungZeigen);
+document.getElementById("nutzung-zeitraum")?.addEventListener("change", nutzungAuswertungZeigen);

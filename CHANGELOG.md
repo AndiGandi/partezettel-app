@@ -2,6 +2,7 @@
 
 Neueste zuerst. Früher stand diese Liste als Kommentar am Anfang von app.js.
 
+- v475: Nutzungserfassung (pruefung.js, NUTZUNG): je Sitzung eine Zeile in „nutzung“ (Paket 15) mit Dauer, Sekunden je Bereich (Reiter/Personenansicht/Tagesblatt, Leerlauf >2 min zählt nicht), Funktionszähler (Klick-Selektoren, Suche je Sitzung einmal, openPersonDetail/heuteVorJahrenZeigen umhüllt); Upsert beim Wegschalten und alle 5 min; ohne Tabelle 1 Tag Pause. Verwaltung › Nutzung mit Kacheln, Balken, Funktionen, „nie verwendet“, je Person. Keine Personen/Suchbegriffe/IP. Neuer Test nutzung_test.py.
 - v474: Personenansicht/Ehepartner: Ehen der Partner werden mitgeladen (ehenDerPartner), damit eine spätere Ehe des Partners die frühere auch in der Ansicht des anderen Partners beendet; Zusatz „(bis zur späteren Ehe JJJJ)“. Neuer Test ehe_dauer_test.py.
 - v473: Zeitgeschehen-Kopf als gut sichtbarer Aufklapp-Knopf (runder Pfeil, Rahmen, Hinweis mit Anzahl), Test feinschliff472_test.py erweitert.
 - v472: Tagesblatt-Reihenfolge (Brauchtum vor Namenstag); Chronik-Karte „Heute vor … Jahren“ als Liste mit Symbolen; Sortierung „Links zuerst“: Bestandsliste lädt weiterfuehrende_links nicht → ladeLinkAnzahlen() lädt sie nach (Cache je datenStand), auch für das 🔗-Abzeichen; Zeitgeschehen in <details>; Wohnort-Formular ohne Vorgabe „Innerberg“. Neuer Test feinschliff472_test.py.

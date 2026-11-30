@@ -2459,3 +2459,16 @@ body.offline-modus .person-card__audio-toggle,body.offline-modus .person-card__a
 .pv-zeit-details[open] .pv-zeit-hinweis { display: none; }
 .pv-zeit-details[open] > summary { margin-bottom: .6rem; }
 #person-view-overlay .pv-zeit-details > summary h3 { margin: 0; border: 0; padding: 0; }
+
+/* v475: Nutzung (Verwaltung) */
+.nutzung-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .6rem; margin: .6rem 0 1rem; }
+.nutzung-kacheln > div { background: var(--surface-2, #f3efe4); border-radius: 12px; padding: .7rem; text-align: center; }
+.nutzung-kacheln b { display: block; font-size: 1.4rem; color: #24583f; }
+.nutzung-kacheln span { font-size: .85rem; color: var(--muted, #6b6b6b); }
+#nutzung-box h4 { margin: 1rem 0 .4rem; }
+.nutzung-balken, .nutzung-liste { list-style: none; margin: 0; padding: 0; }
+.nutzung-balken li { display: grid; grid-template-columns: minmax(8rem, 11rem) 1fr auto; gap: .6rem; align-items: center; margin: .3rem 0; }
+.nb-balken { background: #ece7da; border-radius: 6px; height: .8rem; overflow: hidden; }
+.nb-balken i { display: block; height: 100%; background: #2f6b4b; border-radius: 6px; }
+.nb-wert { font-size: .85rem; color: var(--muted, #6b6b6b); white-space: nowrap; }
+.nutzung-liste li { display: flex; justify-content: space-between; border-bottom: 1px solid #eee8da; padding: .3rem 0; }
