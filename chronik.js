@@ -573,6 +573,7 @@ async function zeigeChronik(neu = false) {
     const r = chronikAuswerten(d);
     try { await geschichtenLaden(neu); r.geschichte = geschichteFuerTag(); } catch { r.geschichte = null; }   // v476
     chronikRendern(r, ziel);
+    if (r.geschichte && geschichteLaeuftJetzt(r.geschichte)) geschichteAlsGelesen(r.geschichte.id);   // v478: Hinweis nur beim ersten Mal
     chronikGezeichnet = zeichenSchluessel();
     if (status) status.textContent = `Stand: ${d.geladen.toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })} · ${chrZahl(d.personen.length)} Personen`;
   } catch (err) {
@@ -1061,9 +1062,11 @@ function tagesblattHtml(r) {
     return `<li><span class="tb-icon" aria-hidden="true">${icon}</span><span><strong>${art}</strong> · ${r.istHeute === false ? "an diesem Tag" : "heute"} vor ${x.jahre} Jahren (${x.jahr}): ${wer}</span></li>`;
   };
   const nt = r.namenstag;
+  const gNeu = geschichteIstNeu(r.geschichte);   // v479: neue Geschichte ganz oben, aufgeklappt, hervorgehoben
   return `<p class="tb-datum">${chrEsc(datum)}</p>
+    ${gNeu ? geschichteHtml(r.geschichte, { offen: true, gross: true }) : ""}
     ${kirchenZeileHtml(r.kirche)}
-    ${r.geschichte ? geschichteHtml(r.geschichte) : ""}
+    ${r.geschichte && !gNeu ? geschichteHtml(r.geschichte) : ""}
     ${mondZeileHtml(r.mond, r.mondEreignisse || [])}
     ${r.regel ? `<p class="tb-regel">🌾 <em>${chrEsc(r.regel)}</em></p>` : ""}
     ${holzRegelnHtml(r.holz)}
@@ -1308,16 +1311,40 @@ function geschichteTextHtml(g) {
   }
   return html.split(/\n\s*\n/).map((a) => `<p>${a.replace(/\n/g, "<br>")}</p>`).join("");
 }
-function geschichteHtml(g, { offen = false, ohneTitel = false } = {}) {
+// v478: „gelesen“ je Gerät merken – neue Geschichte bekommt „NEU“, beim ersten Lesen ein Hinweis auf die Chronik
+const GESCHICHTE_GELESEN_KEY = "fs-geschichte-gelesen";
+function geschichteGelesenListe() { try { return JSON.parse(localStorage.getItem(GESCHICHTE_GELESEN_KEY) || "[]"); } catch { return []; } }
+function geschichteIstGelesen(id) { return geschichteGelesenListe().includes(id); }
+function geschichteAlsGelesen(id) {
+  if (!id || geschichteIstGelesen(id)) return;
+  try { localStorage.setItem(GESCHICHTE_GELESEN_KEY, JSON.stringify([...geschichteGelesenListe(), id].slice(-30))); } catch {}
+}
+function geschichteLaeuftJetzt(g) { const h = wienIso(); return !!g?.woche_ab && g.woche_ab <= h && h <= isoPlusTage(g.woche_ab, 6); }
+function geschichteBisText(g) {
+  const bis = isoPlusTage(g.woche_ab, 6);
+  return new Date(`${bis}T12:00:00Z`).toLocaleDateString("de-AT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+}
+document.addEventListener("toggle", (e) => {   // Aufklappen im Tagesblatt = gelesen (toggle steigt nicht auf, daher capture)
+  const d = e.target;
+  if (d?.matches?.(".tb-geschichte") && d.open) geschichteAlsGelesen(d.dataset.geschichte);
+}, true);
+function geschichteIstNeu(g) { return !!g && geschichteLaeuftJetzt(g) && !geschichteIstGelesen(g.id); }   // v479
+function geschichteHtml(g, { offen = false, ohneTitel = false, gross = false } = {}) {
   if (!g) return "";
+  const neu = geschichteIstNeu(g);
   const bekannt = new Map((typeof personenCache !== "undefined" ? personenCache : []).map((p) => [p.id, p]));
   const personen = (Array.isArray(g.personen) ? g.personen : []).filter((x) => x?.id && bekannt.has(x.id));
-  const kopf = ohneTitel ? `<strong>${chrEsc(g.titel)}</strong>` : `📰 <strong>Geschichte der Woche:</strong> ${chrEsc(g.titel)}`;
-  return `<details class="tb-geschichte"${offen ? " open" : ""} data-geschichte="${chrEsc(g.id)}">
+  const marke = neu ? ' <span class="geschichte-neu">NEU</span>' : "";
+  const kopf = ohneTitel ? `<strong>${chrEsc(g.titel)}</strong>${marke}`
+    : gross ? `<span class="geschichte-gross-titel">📰 Neue Geschichte der Woche${marke}</span><strong class="geschichte-gross-name">${chrEsc(g.titel)}</strong>`
+    : `📰 <strong>Geschichte der Woche:</strong> ${chrEsc(g.titel)}${marke}`;
+  const hinweis = neu ? `<p class="geschichte-hinweis">ℹ️ Diese Geschichte kannst du bis ${chrEsc(geschichteBisText(g))}, jederzeit in der <strong>Chronik</strong> nachlesen und vorlesen lassen. Jeden Montag kommt eine neue.</p>` : "";
+  return `<details class="tb-geschichte${gross ? " tb-geschichte--neu" : ""}"${offen ? " open" : ""} data-geschichte="${chrEsc(g.id)}">
     <summary>${kopf}</summary>
     ${geschichteHerkunft(g) ? `<p class="geschichte-herkunft">${chrEsc(geschichteHerkunft(g))}</p>` : ""}
-    <div class="geschichte-text">${geschichteTextHtml(g)}</div>
+    ${hinweis}
     <p class="geschichte-knoepfe"><button type="button" class="btn btn--secondary" data-geschichte-vorlesen="${chrEsc(g.id)}">🔊 Vorlesen</button></p>
+    <div class="geschichte-text">${geschichteTextHtml(g)}</div>
     ${personen.length ? `<p class="geschichte-personen">👤 Im Bestand: ${personen.map((x) => chrLink(bekannt.get(x.id))).join(" · ")}</p>` : ""}
     <p class="tb-klein">Quelle: ANNO – Österreichische Nationalbibliothek</p>
   </details>`;
@@ -1326,6 +1353,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-geschichte-vorlesen]");
   if (!b) return;
   const g = (geschichtenCache || []).find((x) => x.id === b.dataset.geschichteVorlesen);
+  if (g) geschichteAlsGelesen(g.id);
   if (g && typeof vorlesenUmschalten === "function") vorlesenUmschalten(`${g.titel}. ${geschichteHerkunft(g)}. ${g.text}`, b);
 });
 

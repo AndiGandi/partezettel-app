@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 476
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 479
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -117,11 +117,54 @@ function komfortPersonAnsicht(person) {
 let vorlesenAktiv = false, vorlesenHinweisGezeigt = false;
 try { window.speechSynthesis?.getVoices(); window.speechSynthesis?.addEventListener?.("voiceschanged", () => {}); } catch {}   // Safari lädt die Stimmen erst nach
 let vorlesenKnopf = null;   // v476: welcher Knopf gerade „Vorlesen beenden“ zeigt
+// v478: Vorlesen in Abschnitten (Sätze, ~300 Zeichen) – erlaubt Pause/Weiter und verhindert, dass Safari lange Texte abbricht
+const VL = { teile: [], i: 0, pausiert: false, gen: 0, stimme: null, tief: false, stopKnopf: null };
+function vorlesenKnopfText() {
+  if (!vorlesenKnopf) return;
+  vorlesenKnopf.textContent = !vorlesenAktiv ? "🔊 Vorlesen" : VL.pausiert ? "▶︎ Weiter" : "⏸ Pause";
+}
 function vorlesenStopp() {
+  VL.gen++;
   try { window.speechSynthesis?.cancel(); } catch {}
-  vorlesenAktiv = false;
+  vorlesenAktiv = false; VL.pausiert = false; VL.teile = []; VL.i = 0;
   const b = vorlesenKnopf || document.getElementById("pv-vorlesen"); if (b) b.textContent = "🔊 Vorlesen";
+  VL.stopKnopf?.remove(); VL.stopKnopf = null;
   vorlesenKnopf = null;
+}
+function vorlesenAbschnitte(text, max = 300) {
+  const saetze = String(text).replace(/\s+/g, " ").trim().match(/[^.!?;:…]+(?:[.!?;:…]+[»“"')\]]*|$)\s*/g) || [String(text)];
+  const teile = []; let akt = "";
+  for (const s of saetze) {
+    if (akt && (akt + s).length > max) { teile.push(akt.trim()); akt = ""; }
+    akt += s;
+  }
+  if (akt.trim()) teile.push(akt.trim());
+  return teile;
+}
+function vorlesenSprechen() {
+  const synth = window.speechSynthesis;
+  if (!synth || !vorlesenAktiv || VL.pausiert) return;
+  if (VL.i >= VL.teile.length) { vorlesenStopp(); return; }
+  const gen = VL.gen;
+  const u = new SpeechSynthesisUtterance(VL.teile[VL.i]);
+  u.voice = VL.stimme; u.lang = VL.stimme?.lang || "de-DE"; u.rate = 0.92;
+  if (VL.tief) u.pitch = 0.8;   // ohne Männerstimme wenigstens tiefer
+  u.onend = () => { if (gen !== VL.gen || VL.pausiert) return; VL.i++; vorlesenSprechen(); };
+  u.onerror = (e) => { if (gen !== VL.gen || VL.pausiert) return; if (e?.error === "interrupted" || e?.error === "canceled") return; vorlesenStopp(); };
+  synth.speak(u);
+}
+function vorlesenPause() {
+  if (!vorlesenAktiv || VL.pausiert) return;
+  VL.pausiert = true; VL.gen++;
+  try { window.speechSynthesis?.cancel(); } catch {}   // Safari-sicher: abbrechen und beim Weiterlesen den Abschnitt neu beginnen
+  vorlesenKnopfText();
+}
+function vorlesenWeiter() {
+  if (!vorlesenAktiv || !VL.pausiert) return;
+  VL.pausiert = false; VL.gen++;
+  vorlesenKnopfText();
+  try { window.speechSynthesis?.cancel(); } catch {}
+  vorlesenSprechen();
 }
 function vorlesenText() {
   const t = (id) => document.getElementById(id)?.textContent?.trim() || "";
@@ -181,31 +224,47 @@ function jahreAlsWorte(text) {
 // v471: immer dieselbe deutsche Männerstimme (Safari kennt kein Geschlecht – daher über bekannte Namen)
 const MAENNERSTIMMEN = /\b(Martin|Markus|Yannick|Viktor|Stefan|Hans|Klaus|Thomas|Daniel|Jonas|Florian|Conrad|Killian|Bernd|Ralf|Christoph)\b|männlich|male/i;
 const FRAUENSTIMMEN = /\b(Anna|Petra|Helena|Marlene|Vicki|Katja|Hedda|Amala|Gisela|Sandy|Shelley|Eddy|Flo|Grandma|Grandpa|Reed|Rocko)\b|weiblich|female/i;
+// v478: Qualität auch aus der internen Kennung (voiceURI, z. B. „com.apple.voice.enhanced.de-DE.Martin“) – beide Versionen heißen nur „Martin“
+function stimmenGuete(v) {
+  const k = `${v.name || ""} ${v.voiceURI || ""}`;
+  if (/premium/i.test(k)) return 0;
+  if (/(enhanced|erweitert|neural)/i.test(k)) return 0.3;
+  return 1;
+}
 function maennerStimme(stimmen) {
   const de = stimmen.filter((v) => /^de/i.test(v.lang));
-  const rang = (v) => (/(Premium|Erweitert|Enhanced|Neural)/i.test(v.name) ? 0 : 1) + (v.lang === "de-AT" ? 0 : 0.5) + (v.localService ? 0 : 0.2);
+  const rang = (v) => stimmenGuete(v) + (v.lang === "de-AT" ? 0 : 0.05) + (v.localService ? 0 : 0.2);
   const maenner = de.filter((v) => MAENNERSTIMMEN.test(v.name) && !FRAUENSTIMMEN.test(v.name)).sort((a, b) => rang(a) - rang(b));
   return maenner[0] || null;
 }
-function vorlesenUmschalten(text = null, knopf = null) {   // v476: auch für beliebige Texte (Geschichte der Woche)
+function vorlesenUmschalten(text = null, knopf = null) {   // v476: auch für beliebige Texte; v478: gleicher Knopf = Pause/Weiter
   const synth = window.speechSynthesis;
   if (!synth || typeof SpeechSynthesisUtterance === "undefined") { alert("Vorlesen wird auf diesem Gerät nicht unterstützt."); return; }
-  if (vorlesenAktiv) { const war = vorlesenKnopf; vorlesenStopp(); if (!knopf || war === knopf) return; }
-  const u = new SpeechSynthesisUtterance(text == null ? vorlesenText() : jahreAlsWorte(text));
+  const ziel = knopf || document.getElementById("pv-vorlesen");
+  if (vorlesenAktiv && vorlesenKnopf === ziel) { if (VL.pausiert) vorlesenWeiter(); else vorlesenPause(); return; }
+  if (vorlesenAktiv) vorlesenStopp();
   const stimmen = synth.getVoices();
   const mann = maennerStimme(stimmen);
   if (!mann && stimmen.length && !vorlesenHinweisGezeigt) {
     vorlesenHinweisGezeigt = true;
-    if (typeof zeigeToast === "function") zeigeToast("Keine deutsche Männerstimme gefunden – am iPad unter Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch z. B. „Martin“ laden.");
+    if (typeof zeigeToast === "function") zeigeToast("Keine deutsche Männerstimme gefunden – am iPad unter Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch z. B. „Martin“ (Erweitert) laden.");
   }
-  u.voice = mann || stimmen.find((v) => v.lang === "de-AT") || stimmen.find((v) => v.lang === "de-DE") || stimmen.find((v) => /^de/i.test(v.lang)) || null;
-  u.lang = u.voice?.lang || "de-DE"; u.rate = 0.92;
-  if (!mann) u.pitch = 0.8;   // ohne Männerstimme wenigstens tiefer
-  u.onend = u.onerror = () => vorlesenStopp();
+  VL.stimme = mann || stimmen.find((v) => v.lang === "de-AT") || stimmen.find((v) => v.lang === "de-DE") || stimmen.find((v) => /^de/i.test(v.lang)) || null;
+  VL.tief = !mann;
+  VL.teile = vorlesenAbschnitte(text == null ? vorlesenText() : jahreAlsWorte(text));
+  VL.i = 0; VL.pausiert = false; VL.gen++;
   vorlesenAktiv = true;
-  vorlesenKnopf = knopf || document.getElementById("pv-vorlesen");
-  if (vorlesenKnopf) vorlesenKnopf.textContent = "⏹ Vorlesen beenden";
-  synth.cancel(); synth.speak(u);
+  vorlesenKnopf = ziel;
+  vorlesenKnopfText();
+  if (vorlesenKnopf) {   // eigener Knopf zum Beenden neben „Pause/Weiter“
+    const st = document.createElement("button");
+    st.type = "button"; st.className = "btn btn--secondary vorlesen-stopp"; st.textContent = "⏹ Beenden";
+    st.addEventListener("click", (e) => { e.stopPropagation(); vorlesenStopp(); });
+    vorlesenKnopf.insertAdjacentElement("afterend", st);
+    VL.stopKnopf = st;
+  }
+  synth.cancel();
+  vorlesenSprechen();
 }
 document.getElementById("pv-close")?.addEventListener("click", vorlesenStopp);
 
@@ -290,6 +349,7 @@ async function heuteVorJahrenZeigen({ auchLeer = true, scroll = 0, versatz = 0 }
     <div class="tagesblatt">${tagesblattHtml(r)}</div>
     <label class="heute-aus"><input type="checkbox" id="heute-aus-cb" ${lsGet(KOMFORT.heuteAus) ? "checked" : ""}> Nicht mehr automatisch zeigen (beim Start und um Mitternacht)</label>
     <div class="tour-knoepfe"><span></span><button type="button" class="btn btn--primary" data-heute="ok">Schließen</button></div>`, { klasse: "komfort-fenster--heute" });
+  if (r.geschichte && typeof geschichteIstNeu === "function" && geschichteIstNeu(r.geschichte)) geschichteAlsGelesen(r.geschichte.id);   // v479: einmal groß gezeigt
   f.querySelector("#heute-aus-cb").addEventListener("change", (e) => lsSet(KOMFORT.heuteAus, e.target.checked ? "1" : null));
   f.querySelector('[data-heute="ok"]').addEventListener("click", komfortFensterZu);
   f.querySelectorAll(".chr-link").forEach((b) => b.addEventListener("click", () => {
@@ -342,9 +402,17 @@ async function komfortNachStart(session) {
   const neu = neuerungenZeigen();   // v435: nach einem Update zuerst kurz zeigen, was neu ist
   if (neu) await neu;
   const heute = wienerTag();
-  if (lsGet(KOMFORT.heuteAus) || lsGet(KOMFORT.heuteTag) === heute) return;
+  if (lsGet(KOMFORT.heuteTag) === heute) return;
+  if (lsGet(KOMFORT.heuteAus) && !(await neueGeschichteWartet())) return;   // v479: neue Geschichte der Woche kommt trotzdem
   lsSet(KOMFORT.heuteTag, heute);
   try { await heuteVorJahrenZeigen(); } catch (e) { debugLog(`⚠️ Tagesblatt: ${e.message || e}`); }
+}
+async function neueGeschichteWartet() {
+  try {
+    if (typeof geschichtenLaden !== "function" || (typeof offlineModus !== "undefined" && offlineModus)) return false;
+    await geschichtenLaden();
+    return geschichteIstNeu(geschichteFuerTag());
+  } catch { return false; }
 }
 
 // ---------- v422: Tageswechsel um Mitternacht, auch ohne Neustart ----------
@@ -361,7 +429,8 @@ async function tageswechselPruefen() {
   komfortTagZuletzt = heute;
   // Chronik-Karte „Heute vor … Jahren“ mitziehen, falls sie gerade offen ist
   try { if (document.getElementById("tab-chronik")?.classList.contains("is-active") && typeof zeigeChronik === "function") zeigeChronik(false); } catch {}
-  if (lsGet(KOMFORT.heuteAus) || lsGet(KOMFORT.heuteTag) === heute) return;
+  if (lsGet(KOMFORT.heuteTag) === heute) return;
+  if (lsGet(KOMFORT.heuteAus) && !(await neueGeschichteWartet())) return;   // v479
   if (!document.getElementById("zugang-overlay")?.hidden) return;              // nicht über der Anmeldung
   const ov = document.getElementById("komfort-overlay");
   const fensterOffen = ov && !ov.hidden;
@@ -563,9 +632,12 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 476;   // bei jeder Version mit hochzählen
+const APP_VERSION = 479;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [479, ["📰 Eine neue Geschichte der Woche erscheint jetzt ganz oben im Tagesblatt, gleich aufgeklappt und groß – auch wenn das Tagesblatt sonst ausgeschaltet ist", "🔊 Der Vorlese-Knopf steht jetzt über der Geschichte, nicht erst am Ende"]],
+  [478, ["🔊 Vorlesen: Mit „⏸ Pause“ anhalten, mit „▶︎ Weiter“ fortsetzen, mit „⏹ Beenden“ aufhören – auch lange Geschichten werden jetzt ohne Abbruch vorgelesen", "🔊 Ist am iPad die bessere Stimme „Martin (Erweitert)“ geladen, wird sie jetzt sicher verwendet", "📰 Geschichte der Woche: eine neue Geschichte ist mit „NEU“ markiert; beim ersten Lesen steht, bis wann sie in der Chronik nachzulesen ist"]],
+  [477, ["Verwaltung › 📊 Nutzung: jede Sitzung einzeln – wer, wann (Datum und Uhrzeit), mit welchem Gerät, wie lange und was angeschaut wurde; Person antippen zeigt nur ihre Sitzungen"]],
   [476, ["📰 Geschichte der Woche: jeden Montag eine neue Geschichte aus alten Zeitungen im Tagesblatt und in der Chronik – zum Vorlesen, mit antippbaren Personen aus dem Bestand", "Verwaltung › 📰 Geschichten (nur Eigentümer): Vorrat, Planung je Woche, schon erzählte, Bearbeiten, Geschichten-Paket laden – braucht SQL Paket 16"]],
   [475, ["Verwaltung › 📊 Nutzung (nur Eigentümer): Sitzungen, Zeit je Bereich, verwendete und nie verwendete Funktionen, je Person – braucht SQL Paket 15"]],
   [474, ["Ehedauer: Heiratet ein Ehepartner später noch einmal (z. B. nach einer Scheidung), endet die frühere Ehe jetzt bei beiden Partnern gleich – mit Hinweis „bis zur späteren Ehe …“"]],
@@ -784,6 +856,8 @@ async function papierkorbLaden() {
   if (error) { meldung.textContent = `Papierkorb konnte nicht geladen werden: ${error.message}`; return; }
   const gruppen = papierkorbGruppieren(data || []);
   meldung.textContent = gruppen.length ? `${gruppen.length} ${gruppen.length === 1 ? "gelöschte Aktion" : "gelöschte Aktionen"} · wird nach ${PAPIERKORB_TAGE} Tagen endgültig entfernt` : "Der Papierkorb ist leer.";
+  const pkSum = document.querySelector("#papierkorb-details > summary");   // v478: zugeklappt, Anzahl sichtbar
+  if (pkSum) { pkSum.textContent = gruppen.length ? `Einträge anzeigen (${gruppen.length})` : "Keine Einträge"; }
   liste.replaceChildren(...gruppen.map((g) => {
     const { titel, rest } = papierkorbTitel(g);
     const tage = Math.max(0, PAPIERKORB_TAGE - Math.floor((Date.now() - g.zeit) / 86400000));

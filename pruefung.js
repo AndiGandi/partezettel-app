@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 476
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 479
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 476
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 479
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -347,6 +347,7 @@ document.querySelector(".pruefen-nav")?.addEventListener("click", (e) => {
   const ziel = document.getElementById(b.dataset.pruefenZu);
   if (b.dataset.pruefenZu === "pruefen-plaus" && document.getElementById("tree-plaus-panel")?.hidden) document.getElementById("tree-plaus-open")?.click();
   if (b.dataset.pruefenZu === "pruefen-luecken" && document.getElementById("tree-luecken-panel")?.hidden) document.getElementById("tree-luecken-open")?.click();
+  if (b.dataset.pruefenZu === "papierkorb-box") { const d = document.getElementById("papierkorb-details"); if (d) d.open = true; }   // v478: Sprung öffnet den sonst zugeklappten Papierkorb
   ziel?.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
@@ -536,11 +537,59 @@ async function nutzungAuswertungZeigen() {
     <ul class="nutzung-liste">${funktionen.slice(0, 30).map(([k, v]) => `<li><span>${escapeHtml(k)}</span><b>${v}×</b></li>`).join("")}</ul>
     ${nie.length ? `<p class="capture-status">Im Zeitraum <strong>nie</strong> verwendet: ${nie.map(escapeHtml).join(", ")}</p>` : ""}
     <h4>Je Person</h4>
-    <table class="protokoll-tabelle"><thead><tr><th>Wer</th><th>Rolle</th><th>Sitzungen</th><th>Zeit</th><th>Am liebsten</th><th>Zuletzt</th></tr></thead><tbody>
+    <p class="capture-status">Person antippen, um nur ihre Sitzungen zu sehen.</p>
+    <table class="protokoll-tabelle nutzung-personen"><thead><tr><th>Wer</th><th>Rolle</th><th>Sitzungen</th><th>Zeit</th><th>Am liebsten</th><th>Zuletzt</th></tr></thead><tbody>
     ${personen.map(([u, p]) => { const lieb = [...p.b].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k).join(", ");
-      return `<tr><td>${escapeHtml(namen.get(u) || "?")}</td><td>${escapeHtml(p.rolle || "")}</td><td>${p.n}</td><td>${min(p.s)}</td><td>${escapeHtml(lieb)}</td><td>${new Date(p.letzt).toLocaleDateString("de-AT")}</td></tr>`; }).join("")}
-    </tbody></table>`;
+      return `<tr data-nutzung-user="${escapeHtml(u)}" tabindex="0"><td><span class="nutzung-name">${escapeHtml(namen.get(u) || "?")}</span></td><td>${escapeHtml(p.rolle || "")}</td><td>${p.n}</td><td>${min(p.s)}</td><td>${escapeHtml(lieb)}</td><td>${nutzungZeitpunkt(p.letzt)}</td></tr>`; }).join("")}
+    </tbody></table>
+    <h4 id="nutzung-sitzungen-titel">Sitzungen</h4>
+    <div id="nutzung-sitzungen"></div>`;
+  NUTZUNG_ANSICHT = { z, namen, min, filter: null, alle: false };
+  nutzungSitzungenZeigen();
 }
+
+// v477: Einzelne Sitzungen – wer, wann, mit welchem Gerät, wie lange, was angeschaut
+let NUTZUNG_ANSICHT = null;
+const NUTZUNG_ZEIT_FMT = new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const NUTZUNG_TAG_FMT = new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", weekday: "short" });
+function nutzungZeitpunkt(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  return `${NUTZUNG_TAG_FMT.format(d)} ${NUTZUNG_ZEIT_FMT.format(d).replace(",", "")}`;
+}
+function nutzungSitzungenZeigen() {
+  const ziel = document.getElementById("nutzung-sitzungen");
+  const a = NUTZUNG_ANSICHT;
+  if (!ziel || !a) return;
+  const liste = a.z.filter((r) => !a.filter || r.user_id === a.filter);
+  const GRENZE = 40;
+  const zeigen = a.alle ? liste : liste.slice(0, GRENZE);
+  const titel = document.getElementById("nutzung-sitzungen-titel");
+  if (titel) titel.textContent = a.filter ? `Sitzungen von ${a.namen.get(a.filter) || "?"} (${liste.length})` : `Alle Sitzungen (${liste.length}), neueste zuerst`;
+  document.querySelectorAll("#nutzung-auswertung tr[data-nutzung-user]").forEach((tr) => tr.classList.toggle("is-gewaehlt", tr.dataset.nutzungUser === a.filter));
+  const angeschaut = (r) => Object.entries(r.bereiche || {}).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${escapeHtml(k)} <small>${a.min(Number(v || 0))}</small>`).join(", ");
+  const funktionen = (r) => Object.entries(r.funktionen || {}).filter(([k]) => !/^Reiter: /.test(k)).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${escapeHtml(k)}${v > 1 ? ` ${v}×` : ""}`).join(" · ");
+  ziel.innerHTML = `
+    ${a.filter ? '<p><button type="button" class="btn btn--secondary" data-nutzung-alle-personen>Alle Personen zeigen</button></p>' : ""}
+    <div class="nutzung-sitzungen">${zeigen.map((r) => { const f = funktionen(r); return `
+      <div class="nutzung-sitzung">
+        <div class="ns-kopf"><b>${escapeHtml(a.namen.get(r.user_id) || "?")}</b><span>${nutzungZeitpunkt(r.beginn)}</span><span>${escapeHtml(r.geraet || "Gerät unbekannt")}</span><span class="ns-dauer">${a.min(r.dauer_s || 0)}</span></div>
+        <div class="ns-zeile"><span class="ns-lbl">Angeschaut:</span> ${angeschaut(r) || "–"}</div>
+        ${f ? `<div class="ns-zeile"><span class="ns-lbl">Funktionen:</span> ${f}</div>` : ""}
+      </div>`; }).join("")}</div>
+    ${!a.alle && liste.length > GRENZE ? `<p><button type="button" class="btn btn--secondary" data-nutzung-mehr>Alle ${liste.length} Sitzungen zeigen</button></p>` : ""}`;
+}
+document.getElementById("nutzung-auswertung")?.addEventListener("click", (e) => {
+  const a = NUTZUNG_ANSICHT;
+  if (!a) return;
+  const tr = e.target.closest("tr[data-nutzung-user]");
+  if (tr) { a.filter = a.filter === tr.dataset.nutzungUser ? null : tr.dataset.nutzungUser; a.alle = false; nutzungSitzungenZeigen(); document.getElementById("nutzung-sitzungen-titel")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  if (e.target.closest("[data-nutzung-alle-personen]")) { a.filter = null; a.alle = false; nutzungSitzungenZeigen(); return; }
+  if (e.target.closest("[data-nutzung-mehr]")) { a.alle = true; nutzungSitzungenZeigen(); }
+});
+document.getElementById("nutzung-auswertung")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.matches?.("tr[data-nutzung-user]")) e.target.click();
+});
 document.getElementById("nutzung-laden")?.addEventListener("click", nutzungAuswertungZeigen);
 document.getElementById("nutzung-zeitraum")?.addEventListener("change", nutzungAuswertungZeigen);
 
