@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 479
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 480
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -147,7 +147,8 @@ function vorlesenSprechen() {
   if (VL.i >= VL.teile.length) { vorlesenStopp(); return; }
   const gen = VL.gen;
   const u = new SpeechSynthesisUtterance(VL.teile[VL.i]);
-  u.voice = VL.stimme; u.lang = VL.stimme?.lang || "de-DE"; u.rate = 0.92;
+  if (VL.stimme) u.voice = VL.stimme;
+  u.lang = VL.stimme?.lang || "de-DE"; u.rate = 0.92;
   if (VL.tief) u.pitch = 0.8;   // ohne Männerstimme wenigstens tiefer
   u.onend = () => { if (gen !== VL.gen || VL.pausiert) return; VL.i++; vorlesenSprechen(); };
   u.onerror = (e) => { if (gen !== VL.gen || VL.pausiert) return; if (e?.error === "interrupted" || e?.error === "canceled") return; vorlesenStopp(); };
@@ -245,12 +246,15 @@ function vorlesenUmschalten(text = null, knopf = null) {   // v476: auch für be
   if (vorlesenAktiv) vorlesenStopp();
   const stimmen = synth.getVoices();
   const mann = maennerStimme(stimmen);
-  if (!mann && stimmen.length && !vorlesenHinweisGezeigt) {
+  if (!vorlesenHinweisGezeigt) {   // v480: sichtbare Stimmen ins Technische Protokoll (Safari zeigt Web-Apps nicht alle geladenen Stimmen)
     vorlesenHinweisGezeigt = true;
-    if (typeof zeigeToast === "function") zeigeToast("Keine deutsche Männerstimme gefunden – am iPad unter Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch z. B. „Martin“ (Erweitert) laden.");
+    const de = stimmen.filter((v) => /^de/i.test(v.lang)).map((v) => `${v.name} [${v.lang}${/enhanced|premium/i.test(v.voiceURI || "") ? ", erweitert" : ""}]`);
+    debugLog?.(`🔊 Stimmen für Deutsch: ${de.join(", ") || "keine sichtbar"} → ${mann ? `verwendet: ${mann.name}` : "Gerätestimme (Einstellungen › Gesprochene Inhalte)"}`);
   }
-  VL.stimme = mann || stimmen.find((v) => v.lang === "de-AT") || stimmen.find((v) => v.lang === "de-DE") || stimmen.find((v) => /^de/i.test(v.lang)) || null;
-  VL.tief = !mann;
+  // v480: keine Männerstimme in der Liste → KEINE Stimme vorgeben; dann spricht die am Gerät eingestellte Stimme für Deutsch
+  // (am iPad: Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch, z. B. Martin (erweitert)). Kein Ausweichen auf Anna, kein Tieferstellen.
+  VL.stimme = mann || null;
+  VL.tief = false;
   VL.teile = vorlesenAbschnitte(text == null ? vorlesenText() : jahreAlsWorte(text));
   VL.i = 0; VL.pausiert = false; VL.gen++;
   vorlesenAktiv = true;
@@ -632,9 +636,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 479;   // bei jeder Version mit hochzählen
+const APP_VERSION = 480;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [480, ["🔊 Vorlesen verwendet jetzt die am iPad eingestellte Stimme (Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch, z. B. Martin erweitert), wenn Safari sie der App nicht direkt anbietet"]],
   [479, ["📰 Eine neue Geschichte der Woche erscheint jetzt ganz oben im Tagesblatt, gleich aufgeklappt und groß – auch wenn das Tagesblatt sonst ausgeschaltet ist", "🔊 Der Vorlese-Knopf steht jetzt über der Geschichte, nicht erst am Ende"]],
   [478, ["🔊 Vorlesen: Mit „⏸ Pause“ anhalten, mit „▶︎ Weiter“ fortsetzen, mit „⏹ Beenden“ aufhören – auch lange Geschichten werden jetzt ohne Abbruch vorgelesen", "🔊 Ist am iPad die bessere Stimme „Martin (Erweitert)“ geladen, wird sie jetzt sicher verwendet", "📰 Geschichte der Woche: eine neue Geschichte ist mit „NEU“ markiert; beim ersten Lesen steht, bis wann sie in der Chronik nachzulesen ist"]],
   [477, ["Verwaltung › 📊 Nutzung: jede Sitzung einzeln – wer, wann (Datum und Uhrzeit), mit welchem Gerät, wie lange und was angeschaut wurde; Person antippen zeigt nur ihre Sitzungen"]],
