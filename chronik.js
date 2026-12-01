@@ -1414,6 +1414,12 @@ function glossarMarkieren(html, titel) {
     });
   }).join("");
 }
+// v485: erkannte Mundart-Wörter einer Geschichte (für die Kontrolle in der Verwaltung)
+function glossarWoerter(g) {
+  const out = [];
+  glossarMarkieren(chrEsc(g?.text || ""), g?.titel || "").replace(/data-glossar="(\d+)">([^<]+)</g, (m, i, w) => { out.push({ wort: w, bedeutung: GLOSSAR[Number(i)]?.b || "" }); return m; });
+  return out;
+}
 function glossarBlaseZu() { document.getElementById("glossar-blase")?.remove(); }
 function glossarZeigen(el) {
   const e = GLOSSAR[Number(el.dataset.glossar)];
@@ -1457,7 +1463,7 @@ function geschichteBisText(g) {
 }
 document.addEventListener("toggle", (e) => {   // Aufklappen im Tagesblatt = gelesen (toggle steigt nicht auf, daher capture)
   const d = e.target;
-  if (d?.matches?.(".tb-geschichte") && d.open) geschichteAlsGelesen(d.dataset.geschichte);
+  if (d?.matches?.(".tb-geschichte") && d.open && !d.closest(".gv-vorschau")) geschichteAlsGelesen(d.dataset.geschichte);   // v485: Vorschau zählt nicht
 }, true);
 function geschichteIstNeu(g) { return !!g && geschichteLaeuftJetzt(g) && !geschichteIstGelesen(g.id); }   // v479
 function geschichteHtml(g, { offen = false, ohneTitel = false, gross = false } = {}) {
@@ -1483,8 +1489,9 @@ function geschichteHtml(g, { offen = false, ohneTitel = false, gross = false } =
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-geschichte-vorlesen]");
   if (!b) return;
-  const g = (geschichtenCache || []).find((x) => x.id === b.dataset.geschichteVorlesen);
-  if (g) geschichteAlsGelesen(g.id);
+  const g = (geschichtenCache || []).find((x) => x.id === b.dataset.geschichteVorlesen)
+    || (typeof gvListe !== "undefined" ? gvListe.find((x) => x.id === b.dataset.geschichteVorlesen) : null);   // v485: auch aus der Vorschau
+  if (g && !b.closest(".gv-vorschau")) geschichteAlsGelesen(g.id);
   if (g && typeof vorlesenUmschalten === "function") vorlesenUmschalten(`${g.titel}. ${geschichteHerkunft(g)}. ${g.text}`, b);
 });
 

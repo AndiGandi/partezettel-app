@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 484
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 485
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 484
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 485
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -639,13 +639,47 @@ function gvRendern() {
       return `<li class="gv-eintrag gv--${art}" data-gid="${escapeHtml(g.id)}">
         <div class="gv-kopf"><strong>${escapeHtml(g.titel)}</strong><span class="gv-status">${escapeHtml(s.text)}</span></div>
         <div class="gv-info">${escapeHtml(geschichteHerkunft(g) || "ohne Herkunft")} · ${(g.text || "").length.toLocaleString("de-AT")} Zeichen${pers ? ` · 👤 ${pers}` : ""}${link ? ` · <a href="${escapeHtml(link)}" target="_blank" rel="noopener">🔗 ANNO</a>` : ""}</div>
+        ${gvPruefHtml(g)}
         <div class="gv-knoepfe">
+          <button type="button" class="btn btn--secondary" data-gv-vorlesen>🔊 Probehören</button>
+          <button type="button" class="btn btn--secondary" data-gv-vorschau>👁 Vorschau</button>
           <label class="gv-woche">Woche ab <select data-gv-woche>${gvWochenOptionen(g.woche_ab)}</select></label>
           ${art === "vorrat" ? `<button type="button" class="btn btn--secondary" data-gv-hoch title="im Vorrat nach vorne">↑</button><button type="button" class="btn btn--secondary" data-gv-runter title="im Vorrat nach hinten">↓</button>` : ""}
           <button type="button" class="btn btn--secondary" data-gv-bearbeiten>✏️ Bearbeiten</button>
           <button type="button" class="btn btn--secondary" data-gv-loeschen>🗑️</button>
         </div></li>`; }).join("")}</ul>`;
   }).join("");
+}
+// v485: Personen mit Lebensdaten und Ledigenname, damit Gleichnamige unterscheidbar sind
+function gvPersonText(id) {
+  const p = (typeof personenCache !== "undefined" ? personenCache : []).find((x) => x.id === id);
+  if (!p) return "";
+  const a = PersonSuche.anzeige(p);
+  return [a.name, a.ledig ? `(geb. ${a.ledig})` : "", a.daten ? `· ${a.daten}` : ""].filter(Boolean).join(" ");
+}
+// v485: Kontrolle je Geschichte – verknüpfte Personen (steht die Nennung im Text?) und erkannte Mundart-Wörter
+function gvPruefHtml(g) {
+  const personen = Array.isArray(g.personen) ? g.personen : [];
+  const text = g.text || "";
+  const pz = personen.map((x) => {
+    const lab = gvPersonText(x.id);
+    if (!lab) return `<li class="gv-p--fehlt">❌ nicht (mehr) im Bestand${x.nennung ? ` – „${escapeHtml(x.nennung)}“` : ""}</li>`;
+    const imText = x.nennung && text.includes(x.nennung);
+    return `<li class="${imText ? "gv-p--ok" : "gv-p--warn"}"><button type="button" class="gv-p-name" data-gv-person="${escapeHtml(x.id)}">👤 ${escapeHtml(lab)}</button>
+      <span class="gv-p-nennung">${imText ? `✓ im Text als „${escapeHtml(x.nennung)}“` : x.nennung ? `⚠️ „${escapeHtml(x.nennung)}“ steht nicht wörtlich im Text – erscheint nur unter der Geschichte` : "⚠️ ohne Nennung – erscheint nur unter der Geschichte"}</span></li>`;
+  }).join("");
+  const woerter = typeof glossarWoerter === "function" ? glossarWoerter(g) : [];
+  return `<div class="gv-pruef">
+    ${personen.length ? `<ul class="gv-p-liste">${pz}</ul>` : '<p class="gv-leer">👤 keine Personen verknüpft</p>'}
+    ${woerter.length ? `<details class="gv-mundart"><summary>📖 Mundart: ${woerter.length} ${woerter.length === 1 ? "Wort" : "Wörter"} erkannt</summary><ul>${woerter.map((w) => `<li><strong>${escapeHtml(w.wort)}</strong> – ${escapeHtml(w.bedeutung)}</li>`).join("")}</ul></details>` : '<p class="gv-leer">📖 keine Mundart-Wörter aus dem Glossar</p>'}
+  </div>`;
+}
+function gvVorschau(g) {
+  const f = komfortFenster(`
+    <p class="gv-vorschau-hinweis">👁 Vorschau – so sehen alle die Geschichte in der Chronik und im Tagesblatt. Personen und gepunktete Wörter lassen sich antippen.</p>
+    <div class="gv-vorschau">${geschichteHtml(g, { offen: true })}</div>
+    <div class="tour-knoepfe"><button type="button" class="btn btn--primary" data-gv-vorschau-zu>Schließen</button></div>`, { klasse: "komfort-fenster--heute" });
+  f.querySelector("[data-gv-vorschau-zu]").addEventListener("click", () => { if (typeof vorlesenStopp === "function") vorlesenStopp(); komfortFensterZu(); });
 }
 function gvWochenOptionen(aktuell) {
   const heute = wienIso(), mo = montagVon(heute);
@@ -700,7 +734,7 @@ function gvEditor(g = null) {
   </div>`;
   const zeigePersonen = () => {
     const ul = box.querySelector("#gv-personen");
-    ul.innerHTML = personen.map((x, i) => `<li><span>${escapeHtml(typeof treePersonLabel === "function" ? treePersonLabel(x.id) : x.id)}</span>
+    ul.innerHTML = personen.map((x, i) => `<li><span>${escapeHtml(gvPersonText(x.id) || "❌ nicht im Bestand")}</span>
       <label>im Text als <input type="text" data-gv-nennung="${i}" value="${escapeHtml(x.nennung || "")}" placeholder="so wie im Text geschrieben"></label>
       <button type="button" class="btn btn--secondary" data-gv-person-weg="${i}">×</button></li>`).join("") || '<li class="capture-status">Noch keine – unten suchen und hinzufügen.</li>';
   };
@@ -770,6 +804,11 @@ document.getElementById("geschichten-liste")?.addEventListener("change", async (
 document.getElementById("geschichten-liste")?.addEventListener("click", async (e) => {
   const li = e.target.closest("[data-gid]"); if (!li) return;
   const g = gvListe.find((x) => x.id === li.dataset.gid); if (!g) return;
+  const vl = e.target.closest("[data-gv-vorlesen]");
+  if (vl) { if (typeof vorlesenUmschalten === "function") vorlesenUmschalten(`${g.titel}. ${geschichteHerkunft(g)}. ${g.text}`, vl); return; }
+  if (e.target.closest("[data-gv-vorschau]")) { gvVorschau(g); return; }
+  const pb = e.target.closest("[data-gv-person]");
+  if (pb) { if (typeof openPersonDetail === "function") openPersonDetail(pb.dataset.gvPerson); return; }
   if (e.target.closest("[data-gv-bearbeiten]")) { gvEditor(g); document.getElementById("geschichten-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   if (e.target.closest("[data-gv-loeschen]")) {
     if (!confirm(`„${g.titel}“ endgültig löschen?`)) return;
