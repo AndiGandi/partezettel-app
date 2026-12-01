@@ -2565,3 +2565,10 @@ body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
 #tab-verlauf fieldset.vw-zu { padding-top: .5rem; padding-bottom: .5rem; }
 #tab-verlauf fieldset.vw-zu:hover { background: #f6f9f6; }
 #tab-verlauf fieldset:not(.vw-zu) > legend.vw-kopf { border-bottom: 1px solid var(--line, #e3ddd0); margin-bottom: .6rem; }
+
+/* v484: Mundart-Glossar */
+.glossar-wort { text-decoration: underline dotted #24583f; text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: help; border-radius: 3px; }
+.glossar-wort:hover, .glossar-wort:focus { background: #e6f0e8; outline: none; }
+.glossar-blase { position: fixed; z-index: 10050; padding: 8px 12px; border-radius: 10px; background: #1b3f2e; color: #fff; font-size: .95rem; line-height: 1.4; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.glossar-blase strong { color: #ffe9a8; }
+.glossar-quelle { display: block; margin-top: 2px; font-size: .72rem; opacity: .7; }

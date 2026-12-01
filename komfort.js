@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 483
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 484
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -637,9 +637,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 483;   // bei jeder Version mit hochzählen
+const APP_VERSION = 484;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [484, ["📖 Mundart-Glossar: In den Geschichten der Woche sind Mundart-Wörter und alte Begriffe gepunktet unterstrichen – antippen zeigt, was sie bedeuten (z. B. Leui = Lawine, Marend = Jause, Gulden)"]],
   [483, ["🛠 Verwaltung: Jeder Bereich lässt sich über seine Überschrift auf- und zuklappen, dazu „Alle auf“ / „Alle zu“. Die App merkt sich, was offen war; offene Meldungen und der Papierkorb zeigen ihre Anzahl gleich in der Überschrift"]],
   [482, ["✉️ Fehler oder Ergänzung melden: In jeder Personenansicht kannst du dem Eigentümer schreiben, was dir aufgefallen ist. Seine Antwort siehst du unter ⚙ Konto › Meine Meldungen"]],
   [481, ["❓ Die Hilfe ist neu geordnet und zeigt dir genau das, was du mit deinem Konto tun kannst – auch Tagesblatt, Geschichte der Woche und Vorlesen", "Das Technische Protokoll steht jetzt in der Hilfe ganz unten"]],

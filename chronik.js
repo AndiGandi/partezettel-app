@@ -1309,8 +1309,139 @@ function geschichteTextHtml(g) {
     const i = html.indexOf(n);
     if (i >= 0) html = `${html.slice(0, i)}<button type="button" class="chr-link geschichte-person" data-pid="${chrEsc(x.id)}">${n}</button>${html.slice(i + n.length)}`;
   }
+  html = glossarMarkieren(html, g.titel || "");   // v484: Mundart-Wörter antippbar
   return html.split(/\n\s*\n/).map((a) => `<p>${a.replace(/\n/g, "<br>")}</p>`).join("");
 }
+
+// ===================== v484: Mundart-Glossar =====================
+// w = Schreibweise(n) im Text, b = Bedeutung, nur = nur in Geschichten, deren Titel dieses Wort enthält
+const GLOSSAR = [
+  { w: ["ägni Husröchi"], b: "eigener Haushalt (wörtlich „eigenes Feuer und Rauch“)" },
+  { w: ["allig"], b: "jeweils, immer wieder" },
+  { w: ["Bahusschuß"], b: "Bahnausschuss" },
+  { w: ["Bätscha"], b: "Heuballen" },
+  { w: ["Benne"], b: "Karren" },
+  { w: ["Blacken"], b: "Blätter des Alpenampfers" },
+  { w: ["Blodaz"], b: "Bludenz" },
+  { w: ["Botz"], b: "Geist, Gespenst" },
+  { w: ["Bura"], b: "Bauern" }, { w: ["Bur"], b: "Bauer" }, { w: ["Bürli"], b: "kleine Bauern" },
+  { w: ["Esiedler"], b: "Einsiedler" },
+  { w: ["Flözhoogga"], b: "Flößerhaken" },
+  { w: ["Flüga"], b: "Fliege" },
+  { w: ["focht ma a"], b: "fängt man an" },
+  { w: ["füfi"], b: "fünfzig" },
+  { w: ["Gemeinwerk"], b: "Gemeinschaftsarbeit für die Gemeinde, z. B. an Wegen und Wuhren" },
+  { w: ["gföhrlis"], b: "gefährliches" },
+  { w: ["Gläs"], b: "Gleis" },
+  { w: ["Gott-wilka"], b: "Gott willkommen (Gruß)" },
+  { w: ["Gsonda"], b: "die Gesunden" },
+  { w: ["Guat"], b: "Gut, Feld" },
+  { w: ["Halftera"], b: "Halfter" },
+  { w: ["heba"], b: "durchhalten" },
+  { w: ["Hengert"], b: "abendlicher Besuch, gesellige Runde" },
+  { w: ["Hosenlupf"], b: "Ringkampf" },
+  { w: ["Hüsli"], b: "Häuschen" },
+  { w: ["Kilka"], b: "Kirche" },
+  { w: ["Klos"], b: "Nikolaus" },
+  { w: ["Köfferli"], b: "Köfferchen" },
+  { w: ["Leui"], b: "Lawine" }, { w: ["Leuiwinter"], b: "Lawinenwinter" }, { w: ["Leuibriaf"], b: "Lawinenbrief" },
+  { w: ["lugg lo"], b: "locker lassen" },
+  { w: ["Marend"], b: "Zwischenmahlzeit, Jause" },
+  { w: ["Matitscher"], b: "verdorbener Maisäßkäse" },
+  { w: ["Meiggi", "Meiggana", "Maiggi"], b: "Mädchen" },
+  { w: ["Rindli"], b: "junges Rind" },
+  { w: ["Schina"], b: "Schienen" },
+  { w: ["Schleppreis"], b: "Schleppe aus Ästen" },
+  { w: ["Schru"], b: "Schruns" },
+  { w: ["Sto"], b: "Stein" },
+  { w: ["Stückli"], b: "Goldstück", nur: "Bähnli" },
+  { w: ["Stuppa"], b: "Grobfasern, Werg" }, { w: ["Stuppabüchs"], b: "Spritze" },
+  { w: ["täla"], b: "teilen" },
+  { w: ["Tenn"], b: "Tenne (Scheunenboden)" },
+  { w: ["Trom"], b: "Traum" }, { w: ["Tromer"], b: "Träumer" },
+  { w: ["Türken"], b: "Mais", nur: "Lebensstandard" },
+  { w: ["Uheil"], b: "Unheil" },
+  { w: ["Uschuß"], b: "Ausschuss" },
+  { w: ["Vech"], b: "Vieh" },
+  { w: ["verlüra"], b: "verlieren" },
+  { w: ["versomt"], b: "versäumt" },
+  { w: ["Vorstehr"], b: "Gemeindevorsteher" },
+  { w: ["Wäga"], b: "Wagen" },
+  { w: ["Wibschi"], b: "Weiblein, Frau" },
+  { w: ["Widder häla"], b: "Widder kastrieren" },
+  { w: ["Wörtschaft"], b: "Gasthaus" },
+  { w: ["Wunderfitz"], b: "neugieriger Mensch" },
+  { w: ["Zapine"], b: "Sappie, Werkzeug der Holzarbeiter zum Wenden der Stämme" },
+  { w: ["zech"], b: "zäh, hart" }, { w: ["gech"], b: "jäh, heftig" },
+  // Aufschreibbuch Bargehr (Sprache um 1800)
+  { w: ["Reitig"], b: "Rechnung", nur: "Aufschreibbuch" },
+  { w: ["Tröster"], b: "Bürge", nur: "Aufschreibbuch" },
+  { w: ["Tüchel"], b: "hölzerne Wasserleitungsrohre", nur: "Aufschreibbuch" },
+  { w: ["Knospen"], b: "Holzschuhe", nur: "Aufschreibbuch" },
+  { w: ["Brattig"], b: "Kalender", nur: "Aufschreibbuch" },
+  { w: ["Burde"], b: "Bürde, Traglast (etwa 4 Zentner Heu)", nur: "Aufschreibbuch" },
+  { w: ["Herbstmonat"], b: "September" }, { w: ["Wintermonat"], b: "November" }, { w: ["Christmonat"], b: "Dezember" },
+  // Begriffe, die heute oft nicht mehr geläufig sind
+  { w: ["Maisäß"], b: "Voralpe: Bergsiedlung zwischen Tal und Alpe, im Frühsommer und Herbst mit dem Vieh bewohnt" },
+  { w: ["Gulden"], b: "alte Währung (fl.), bis um 1900; 1 Gulden = 60 Kreuzer, ab 1858 = 100 Kreuzer" },
+  { w: ["Kreuzer"], b: "kleine Münze (kr.), Teil des Guldens" },
+  { w: ["Tobel"], b: "enge, tief eingeschnittene Schlucht" },
+  { w: ["Mesner"], b: "Kirchendiener: läutet die Glocken und betreut die Kirche" },
+  { w: ["Stukkateur"], b: "Handwerker für Stuckarbeiten an Decken und Wänden" },
+];
+const GLOSSAR_INDEX = (() => {
+  const m = [];
+  GLOSSAR.forEach((e, i) => e.w.forEach((w) => m.push({ w, i, nur: e.nur || "" })));
+  return m.sort((a, b) => b.w.length - a.w.length);   // längere zuerst („Leuiwinter“ vor „Leui“)
+})();
+function glossarMarkieren(html, titel) {
+  const eintraege = GLOSSAR_INDEX.filter((x) => !x.nur || titel.includes(x.nur));
+  if (!eintraege.length) return html;
+  const B = "A-Za-zÄÖÜäöüß";
+  // ohne Lookbehind (ältere Safari-Versionen): das Zeichen davor wird mitgefangen und zurückgegeben
+  const muster = new RegExp(`(^|[^${B}])(${eintraege.map((x) => chrEsc(x.w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![${B}])`, "g");
+  const nachWort = new Map(eintraege.map((x) => [chrEsc(x.w), x.i]));
+  const schonMarkiert = new Set();
+  let inKnopf = 0;
+  return html.split(/(<[^>]+>)/).map((teil) => {
+    if (teil.startsWith("<")) { if (/^<button/i.test(teil)) inKnopf++; else if (/^<\/button/i.test(teil)) inKnopf = Math.max(0, inKnopf - 1); return teil; }
+    if (inKnopf) return teil;
+    return teil.replace(muster, (ganz, davor, treffer) => {
+      const i = nachWort.get(treffer);
+      if (i == null || schonMarkiert.has(i)) return ganz;   // je Geschichte nur das erste Vorkommen
+      schonMarkiert.add(i);
+      return `${davor}<span class="glossar-wort" role="button" tabindex="0" data-glossar="${i}">${treffer}</span>`;
+    });
+  }).join("");
+}
+function glossarBlaseZu() { document.getElementById("glossar-blase")?.remove(); }
+function glossarZeigen(el) {
+  const e = GLOSSAR[Number(el.dataset.glossar)];
+  if (!e) return;
+  const offen = document.getElementById("glossar-blase");
+  if (offen && offen.dataset.fuer === el.dataset.glossar) { glossarBlaseZu(); return; }
+  glossarBlaseZu();
+  const b = document.createElement("div");
+  b.id = "glossar-blase"; b.className = "glossar-blase"; b.dataset.fuer = el.dataset.glossar; b.setAttribute("role", "tooltip");
+  b.innerHTML = `<strong>${chrEsc(el.textContent)}</strong> – ${chrEsc(e.b)}<span class="glossar-quelle">Mundart-Glossar</span>`;
+  document.body.appendChild(b);
+  const r = el.getBoundingClientRect();
+  const breite = Math.min(320, window.innerWidth - 16);
+  b.style.maxWidth = `${breite}px`;
+  const links = Math.max(8, Math.min(r.left, window.innerWidth - b.offsetWidth - 8));
+  const oben = r.bottom + 6 + b.offsetHeight > window.innerHeight ? r.top - b.offsetHeight - 6 : r.bottom + 6;
+  b.style.left = `${links}px`; b.style.top = `${Math.max(8, oben)}px`;
+}
+document.addEventListener("click", (e) => {
+  const w = e.target.closest?.(".glossar-wort");
+  if (w) { e.stopPropagation(); glossarZeigen(w); return; }
+  if (!e.target.closest?.("#glossar-blase")) glossarBlaseZu();
+}, true);
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".glossar-wort")) { e.preventDefault(); glossarZeigen(e.target); }
+  if (e.key === "Escape") glossarBlaseZu();
+});
+document.addEventListener("scroll", glossarBlaseZu, true);
 // v478: „gelesen“ je Gerät merken – neue Geschichte bekommt „NEU“, beim ersten Lesen ein Hinweis auf die Chronik
 const GESCHICHTE_GELESEN_KEY = "fs-geschichte-gelesen";
 function geschichteGelesenListe() { try { return JSON.parse(localStorage.getItem(GESCHICHTE_GELESEN_KEY) || "[]"); } catch { return []; } }
