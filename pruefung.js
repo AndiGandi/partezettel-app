@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 485
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 486
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 485
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 486
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -669,7 +669,10 @@ function gvPruefHtml(g) {
       <span class="gv-p-nennung">${imText ? `✓ im Text als „${escapeHtml(x.nennung)}“` : x.nennung ? `⚠️ „${escapeHtml(x.nennung)}“ steht nicht wörtlich im Text – erscheint nur unter der Geschichte` : "⚠️ ohne Nennung – erscheint nur unter der Geschichte"}</span></li>`;
   }).join("");
   const woerter = typeof glossarWoerter === "function" ? glossarWoerter(g) : [];
+  const geld = typeof geldwertListe === "function" ? geldwertListe(g) : [];
+  const hatBetraege = /\b\d[\d.,]*\s*(Gulden|fl\.|Kreuzer|kr\.|Kronen|Franken|Schilling|S\b)/.test(text);
   return `<div class="gv-pruef">
+    ${geld.length ? `<p class="gv-leer">💰 Was war das wert? ${geld.length} ${geld.length === 1 ? "Betrag" : "Beträge"} erklärt</p>` : hatBetraege ? '<p class="gv-leer gv-p--warn">💰 Beträge im Text, aber noch nicht eingeordnet</p>' : ""}
     ${personen.length ? `<ul class="gv-p-liste">${pz}</ul>` : '<p class="gv-leer">👤 keine Personen verknüpft</p>'}
     ${woerter.length ? `<details class="gv-mundart"><summary>📖 Mundart: ${woerter.length} ${woerter.length === 1 ? "Wort" : "Wörter"} erkannt</summary><ul>${woerter.map((w) => `<li><strong>${escapeHtml(w.wort)}</strong> – ${escapeHtml(w.bedeutung)}</li>`).join("")}</ul></details>` : '<p class="gv-leer">📖 keine Mundart-Wörter aus dem Glossar</p>'}
   </div>`;
@@ -694,9 +697,10 @@ function gvWochenOptionen(aktuell) {
   }
   return opts.join("");
 }
+function gvFehlerText(error) { return /geldwert/i.test(error?.message || "") ? "Für „Was war das wert?“ fehlt noch SQL Paket 18 in Supabase." : error?.message; }
 async function gvSpeichern(id, aenderung) {
   const { error } = await sb.from("geschichten").update(aenderung).eq("id", id);
-  if (error) { gvMeldung(`Speichern fehlgeschlagen: ${error.message}`, true); return false; }
+  if (error) { gvMeldung(`Speichern fehlgeschlagen: ${gvFehlerText(error)}`, true); return false; }
   return true;
 }
 async function gvEinplanen() {
@@ -729,6 +733,7 @@ function gvEditor(g = null) {
     </div>
     <label class="field"><span>Text (Leerzeile = neuer Absatz)</span><textarea id="gv-text" rows="12">${escapeHtml(g?.text || "")}</textarea></label>
     <label class="field"><span>Link zu ANNO (nur für dich sichtbar)</span><input type="url" id="gv-link" maxlength="1000" placeholder="https://anno.onb.ac.at/…" value="${escapeHtml(q.link || "")}"></label>
+    <label class="field"><span>💰 Was war das wert? (optional, höchstens 4 Zeilen: <code>Betrag | Vergleich aus dem Alltag | heute</code>)</span><textarea id="gv-geldwert" rows="3" placeholder="485 Gulden (1892) | rund 385 Taglöhne eines Arbeiters – mehr als ein Jahreslohn | 45.000 €">${escapeHtml(g ? geldwertAlsText(g) : "")}</textarea></label>
     <div class="field"><span>Personen aus dem Bestand</span><ul id="gv-personen" class="gv-personen"></ul><div id="gv-person-suche"></div></div>
     <div class="gv-knoepfe"><button type="button" class="btn btn--primary" id="gv-speichern">Speichern</button><button type="button" class="btn btn--secondary" id="gv-abbrechen">Abbrechen</button></div>
   </div>`;
@@ -751,12 +756,14 @@ function gvEditor(g = null) {
     const zeile = { titel: wert("#gv-titel"), text: box.querySelector("#gv-text").value.replace(/\r\n/g, "\n").trim(), zeitung: wert("#gv-zeitung") || null,
       erscheinungsdatum: wert("#gv-datum") || null, erscheinungsort: wert("#gv-ort") || null, personen: personen.filter((x) => x.id) };
     if (!zeile.titel || !zeile.text) { gvMeldung("Titel und Text sind nötig.", true); return; }
+    const geldwert = geldwertAusText(box.querySelector("#gv-geldwert").value);
+    if (geldwert.length || (g && "geldwert" in g)) zeile.geldwert = geldwert.length ? geldwert : null;   // v486: Spalte erst ab Paket 18
     let id = g?.id;
     if (id) { if (!(await gvSpeichern(id, zeile))) return; }
     else {
       zeile.reihenfolge = Math.max(0, ...gvListe.map((x) => x.reihenfolge || 0)) + 1;
       const { data, error } = await sb.from("geschichten").insert(zeile).select("id").single();
-      if (error) { gvMeldung(`Anlegen fehlgeschlagen: ${error.message}`, true); return; }
+      if (error) { gvMeldung(`Anlegen fehlgeschlagen: ${gvFehlerText(error)}`, true); return; }
       id = data.id;
     }
     const link = wert("#gv-link");
@@ -776,18 +783,21 @@ async function gvPaketLaden(datei) {
     const schon = new Set(gvListe.map((g) => `${g.titel}|${g.erscheinungsdatum || ""}`));
     const bekannt = new Set((typeof personenCache !== "undefined" ? personenCache : []).map((p) => p.id));
     let reihe = Math.max(0, ...gvListe.map((x) => x.reihenfolge || 0));
-    let neu = 0, doppelt = 0, ohnePerson = 0;
+    let neu = 0, doppelt = 0, ohnePerson = 0, ohneGeldwert = false;
     for (const x of liste) {
       if (!x?.titel || !x?.text) continue;
       if (schon.has(`${x.titel}|${x.erscheinungsdatum || ""}`)) { doppelt++; continue; }
       const personen = (Array.isArray(x.personen) ? x.personen : []).filter((p) => { const ok = p?.id && bekannt.has(p.id); if (!ok) ohnePerson++; return ok; }).map((p) => ({ id: p.id, nennung: String(p.nennung || "").slice(0, 200) }));
       const zeile = { titel: String(x.titel).slice(0, 200), text: String(x.text), zeitung: x.zeitung || null, erscheinungsdatum: x.erscheinungsdatum || null, erscheinungsort: x.erscheinungsort || null, personen, reihenfolge: ++reihe };
-      const { data, error } = await sb.from("geschichten").insert(zeile).select("id").single();
+      const gw = geldwertListe(x);
+      if (gw.length && !ohneGeldwert) zeile.geldwert = gw;   // v486
+      let { data, error } = await sb.from("geschichten").insert(zeile).select("id").single();
+      if (error && zeile.geldwert && /geldwert/i.test(error.message)) { ohneGeldwert = true; delete zeile.geldwert; ({ data, error } = await sb.from("geschichten").insert(zeile).select("id").single()); }
       if (error) { gvMeldung(`Fehler bei „${x.titel}“: ${error.message}`, true); break; }
       if (x.quelle_link) await sb.from("geschichten_quelle").upsert({ geschichte_id: data.id, link: String(x.quelle_link).slice(0, 1000) }, { onConflict: "geschichte_id" });
       neu++;
     }
-    gvMeldung(`${neu} Geschichte${neu === 1 ? "" : "n"} in den Vorrat übernommen${doppelt ? ` · ${doppelt} schon vorhanden` : ""}${ohnePerson ? ` · ${ohnePerson} Personenverweis(e) nicht im Bestand` : ""}.`);
+    gvMeldung(`${neu} Geschichte${neu === 1 ? "" : "n"} in den Vorrat übernommen${doppelt ? ` · ${doppelt} schon vorhanden` : ""}${ohnePerson ? ` · ${ohnePerson} Personenverweis(e) nicht im Bestand` : ""}${ohneGeldwert ? " · „Was war das wert?“ nicht übernommen – zuerst SQL Paket 18 ausführen" : ""}.`, ohneGeldwert);
     await geschichtenVerwaltungLaden();
   } catch (e) { gvMeldung(`Paket konnte nicht gelesen werden: ${e.message || e}`, true); }
 }

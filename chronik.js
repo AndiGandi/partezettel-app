@@ -1279,7 +1279,9 @@ async function geschichtenLaden(neu = false) {
   geschichtenLaeuft = (async () => {
     try {
       if (typeof sb === "undefined" || !sb) return [];
-      const { data, error } = await sb.from("geschichten").select("id, titel, text, zeitung, erscheinungsdatum, erscheinungsort, personen, woche_ab, reihenfolge").order("woche_ab", { ascending: true });
+      const spalten = "id, titel, text, zeitung, erscheinungsdatum, erscheinungsort, personen, woche_ab, reihenfolge";
+      let { data, error } = await sb.from("geschichten").select(`${spalten}, geldwert`).order("woche_ab", { ascending: true });
+      if (error && /geldwert/i.test(error.message)) ({ data, error } = await sb.from("geschichten").select(spalten).order("woche_ab", { ascending: true }));   // v486: Paket 18 noch nicht ausgeführt
       if (error) { debugLog?.(`ℹ️ Geschichten: ${error.message}`); geschichtenCache = []; }
       else geschichtenCache = data || [];
       geschichtenCacheTag = heute; geschichtenCacheStand = datenStand;
@@ -1466,6 +1468,27 @@ document.addEventListener("toggle", (e) => {   // Aufklappen im Tagesblatt = gel
   if (d?.matches?.(".tb-geschichte") && d.open && !d.closest(".gv-vorschau")) geschichteAlsGelesen(d.dataset.geschichte);   // v485: Vorschau zählt nicht
 }, true);
 function geschichteIstNeu(g) { return !!g && geschichteLaeuftJetzt(g) && !geschichteIstGelesen(g.id); }   // v479
+// v486: „Was war das wert?“ – 1 bis 4 kuratierte Beträge pro Geschichte, Alltagsvergleich zuerst, Euro nur als grobe Hilfe
+const GELDWERT_TAGLOHN_HEUTE = 120;   // € brutto, einfacher Arbeiter 2026 (≈ 15 €/h × 8 h)
+function geldwertListe(g) {
+  const roh = Array.isArray(g?.geldwert) ? g.geldwert : [];
+  return roh.map((x) => ({ betrag: String(x?.betrag || "").trim().slice(0, 120), vergleich: String(x?.vergleich || "").trim().slice(0, 300), heute: String(x?.heute || "").trim().slice(0, 60) }))
+    .filter((x) => x.betrag && (x.vergleich || x.heute)).slice(0, 4);
+}
+function geldwertHtml(g) {
+  const l = geldwertListe(g);
+  if (!l.length) return "";
+  return `<aside class="geldwert" aria-label="Was war das wert?">
+    <p class="geldwert-kopf">💰 Was war das wert?</p>
+    <ul>${l.map((x) => `<li><strong>${chrEsc(x.betrag)}</strong>${x.vergleich ? ` – ${chrEsc(x.vergleich)}` : ""}${x.heute ? ` <span class="geldwert-heute">heute grob ${chrEsc(x.heute)}</span>` : ""}</li>`).join("")}</ul>
+    <p class="geldwert-fuss">Faustregel über den Taglohn eines einfachen Arbeiters (heute rund ${GELDWERT_TAGLOHN_HEUTE} € brutto). Nur zum Einordnen – keine genaue Umrechnung.</p>
+  </aside>`;
+}
+function geldwertAusText(t) {   // Editor: „Betrag | Vergleich | heute“ pro Zeile
+  return String(t || "").split(/\n/).map((z) => z.split("|").map((x) => x.trim())).filter((a) => a[0])
+    .map(([betrag, vergleich = "", heute = ""]) => ({ betrag, vergleich, heute })).filter((x) => x.vergleich || x.heute).slice(0, 4);
+}
+function geldwertAlsText(g) { return geldwertListe(g).map((x) => [x.betrag, x.vergleich, x.heute].join(" | ").replace(/( \| )+$/, "")).join("\n"); }
 function geschichteHtml(g, { offen = false, ohneTitel = false, gross = false } = {}) {
   if (!g) return "";
   const neu = geschichteIstNeu(g);
@@ -1482,6 +1505,7 @@ function geschichteHtml(g, { offen = false, ohneTitel = false, gross = false } =
     ${hinweis}
     <p class="geschichte-knoepfe"><button type="button" class="btn btn--secondary" data-geschichte-vorlesen="${chrEsc(g.id)}">🔊 Vorlesen</button></p>
     <div class="geschichte-text">${geschichteTextHtml(g)}</div>
+    ${geldwertHtml(g)}
     ${personen.length ? `<p class="geschichte-personen">👤 Im Bestand: ${personen.map((x) => chrLink(bekannt.get(x.id))).join(" · ")}</p>` : ""}
     <p class="tb-klein">Quelle: ANNO – Österreichische Nationalbibliothek</p>
   </details>`;
