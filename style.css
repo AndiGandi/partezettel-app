@@ -2549,3 +2549,19 @@ span.mk-person { cursor: default; border-color: #bbb; background: #f4f4f4; }
 .mk-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .meldungen-filter select { margin-left: 6px; }
 body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
+
+/* v483: Verwaltung – Bereiche auf- und zuklappbar */
+#tab-verlauf .vw-kopf { cursor: pointer; user-select: none; display: flex; align-items: center; gap: .3rem; width: 100%; padding: 4px 2px; }
+#tab-verlauf .vw-zahl { color: #24583f; font-weight: 600; }
+#tab-verlauf .vw-pfeil { margin-left: auto; font-size: 1.1rem; color: #24583f; transition: transform .15s; }
+#tab-verlauf fieldset.vw-zu > .vw-kopf .vw-pfeil { transform: rotate(-90deg); }
+#tab-verlauf fieldset.vw-zu > :not(legend) { display: none !important; }
+#tab-verlauf fieldset.vw-zu { padding-bottom: .3rem; }
+.pruefen-nav .vw-alle { display: flex; gap: .4rem; flex: 1 1 100%; justify-content: flex-end; }
+.pruefen-nav .vw-alle .btn { flex: 0 0 auto; padding: .25rem .7rem; font-size: .85rem; }
+/* v483: Überschrift im Kasten statt im Rahmen – zugeklappt eine kompakte Zeile */
+#tab-verlauf fieldset > legend.vw-kopf { float: left; width: 100%; margin: 0; padding: .35rem 0; font-weight: 600; font-size: 1.05rem; }
+#tab-verlauf fieldset > legend.vw-kopf + * { clear: both; }
+#tab-verlauf fieldset.vw-zu { padding-top: .5rem; padding-bottom: .5rem; }
+#tab-verlauf fieldset.vw-zu:hover { background: #f6f9f6; }
+#tab-verlauf fieldset:not(.vw-zu) > legend.vw-kopf { border-bottom: 1px solid var(--line, #e3ddd0); margin-bottom: .6rem; }

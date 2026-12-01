@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 482
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 483
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 482
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 483
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -347,7 +347,7 @@ document.querySelector(".pruefen-nav")?.addEventListener("click", (e) => {
   const ziel = document.getElementById(b.dataset.pruefenZu);
   if (b.dataset.pruefenZu === "pruefen-plaus" && document.getElementById("tree-plaus-panel")?.hidden) document.getElementById("tree-plaus-open")?.click();
   if (b.dataset.pruefenZu === "pruefen-luecken" && document.getElementById("tree-luecken-panel")?.hidden) document.getElementById("tree-luecken-open")?.click();
-  if (b.dataset.pruefenZu === "papierkorb-box") { const d = document.getElementById("papierkorb-details"); if (d) d.open = true; }   // v478: Sprung öffnet den sonst zugeklappten Papierkorb
+  if (ziel && typeof vwBereichSetzen === "function") vwBereichSetzen(ziel, true);   // v483: Sprung klappt den Bereich auf
   ziel?.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
@@ -875,6 +875,7 @@ async function meldungenStartPruefen() {
       if (error) return;
       const nav = document.getElementById("meldungen-nav");
       if (nav) nav.textContent = count ? `📬 Meldungen (${count})` : "📬 Meldungen";
+      vwZahlSetzen("meldungen-box", count || 0, "offen");
       if (count) zeigeToast(`📬 ${count} ${count === 1 ? "offene Meldung" : "offene Meldungen"} – unter Verwaltung › Meldungen`);
       return;
     }
@@ -901,6 +902,7 @@ async function meldungenVerwaltungLaden() {
   const offen = meldungenListe.filter((m) => m.status === "offen").length;
   const nav = document.getElementById("meldungen-nav");
   if (nav) nav.textContent = offen ? `📬 Meldungen (${offen})` : "📬 Meldungen";
+  vwZahlSetzen("meldungen-box", offen, "offen");
   meldungenMeldung(`${offen} offen · ${meldungenListe.length} insgesamt`);
   meldungenRendern();
 }
@@ -945,4 +947,45 @@ document.getElementById("meldungen-liste")?.addEventListener("click", async (e) 
   const { error } = await sb.from("meldungen").update(aenderung).eq("id", karte.dataset.meldung);
   if (error) { b.disabled = false; meldungenMeldung(`Speichern fehlgeschlagen: ${error.message}`, true); return; }
   await meldungenVerwaltungLaden();
+});
+
+
+// ===================== v483: Verwaltung – jeder Bereich auf- und zuklappbar =====================
+const VW_OFFEN_KEY = "fs-verwaltung-offen";
+function vwOffenListe() { try { return JSON.parse(localStorage.getItem(VW_OFFEN_KEY) || "[]"); } catch { return []; } }
+function vwBereiche() { return [...document.querySelectorAll("#tab-verlauf > fieldset.field-group[id]")]; }
+function vwBereichSetzen(fs, offen, merken = true) {
+  if (!fs) return;
+  const warZu = fs.classList.contains("vw-zu");
+  fs.classList.toggle("vw-zu", !offen);
+  fs.querySelector(":scope > legend")?.setAttribute("aria-expanded", String(offen));
+  if (merken) {
+    const l = new Set(vwOffenListe());
+    if (offen) l.add(fs.id); else l.delete(fs.id);
+    try { localStorage.setItem(VW_OFFEN_KEY, JSON.stringify([...l])); } catch {}
+  }
+  if (offen && warZu && fs.id === "meldungen-box" && typeof meldungenVerwaltungLaden === "function" && !meldungenListe.length) void meldungenVerwaltungLaden();
+}
+function vwZahlSetzen(id, n, wort = "") {
+  const z = document.querySelector(`#${id} > legend .vw-zahl`);
+  if (z) z.textContent = n ? ` (${n}${wort ? ` ${wort}` : ""})` : "";
+}
+(function vwEinrichten() {
+  const offen = new Set(vwOffenListe());
+  vwBereiche().forEach((fs) => {
+    const lg = fs.querySelector(":scope > legend");
+    if (!lg || lg.classList.contains("vw-kopf")) return;
+    lg.classList.add("vw-kopf");
+    lg.setAttribute("role", "button");
+    lg.setAttribute("tabindex", "0");
+    lg.insertAdjacentHTML("beforeend", '<span class="vw-zahl"></span><span class="vw-pfeil" aria-hidden="true">▾</span>');
+    const umschalten = () => vwBereichSetzen(fs, fs.classList.contains("vw-zu"));
+    lg.addEventListener("click", umschalten);
+    lg.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); umschalten(); } });
+    vwBereichSetzen(fs, offen.has(fs.id), false);
+  });
+})();
+document.querySelector(".pruefen-nav")?.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-vw-alle]"); if (!b) return;
+  vwBereiche().filter((fs) => !fs.hidden).forEach((fs) => vwBereichSetzen(fs, b.dataset.vwAlle === "auf"));
 });

@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 482
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 483
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -637,9 +637,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 482;   // bei jeder Version mit hochzählen
+const APP_VERSION = 483;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [483, ["🛠 Verwaltung: Jeder Bereich lässt sich über seine Überschrift auf- und zuklappen, dazu „Alle auf“ / „Alle zu“. Die App merkt sich, was offen war; offene Meldungen und der Papierkorb zeigen ihre Anzahl gleich in der Überschrift"]],
   [482, ["✉️ Fehler oder Ergänzung melden: In jeder Personenansicht kannst du dem Eigentümer schreiben, was dir aufgefallen ist. Seine Antwort siehst du unter ⚙ Konto › Meine Meldungen"]],
   [481, ["❓ Die Hilfe ist neu geordnet und zeigt dir genau das, was du mit deinem Konto tun kannst – auch Tagesblatt, Geschichte der Woche und Vorlesen", "Das Technische Protokoll steht jetzt in der Hilfe ganz unten"]],
   [480, ["🔊 Vorlesen verwendet jetzt die am iPad eingestellte Stimme (Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch, z. B. Martin erweitert), wenn Safari sie der App nicht direkt anbietet"]],
@@ -864,8 +865,7 @@ async function papierkorbLaden() {
   if (error) { meldung.textContent = `Papierkorb konnte nicht geladen werden: ${error.message}`; return; }
   const gruppen = papierkorbGruppieren(data || []);
   meldung.textContent = gruppen.length ? `${gruppen.length} ${gruppen.length === 1 ? "gelöschte Aktion" : "gelöschte Aktionen"} · wird nach ${PAPIERKORB_TAGE} Tagen endgültig entfernt` : "Der Papierkorb ist leer.";
-  const pkSum = document.querySelector("#papierkorb-details > summary");   // v478: zugeklappt, Anzahl sichtbar
-  if (pkSum) { pkSum.textContent = gruppen.length ? `Einträge anzeigen (${gruppen.length})` : "Keine Einträge"; }
+  if (typeof vwZahlSetzen === "function") vwZahlSetzen("papierkorb-box", gruppen.length);   // v483: Anzahl in der Überschrift
   liste.replaceChildren(...gruppen.map((g) => {
     const { titel, rest } = papierkorbTitel(g);
     const tage = Math.max(0, PAPIERKORB_TAGE - Math.floor((Date.now() - g.zeit) / 86400000));
