@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 480
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 482
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -399,6 +399,7 @@ async function komfortNachStart(session) {
   void papierkorbPruefen();   // v436
   void flushQueueSicher();   // v436: offline gespeicherte Einträge nachsenden
   if (zugang?.vorschau) return;
+  if (typeof meldungenStartPruefen === "function") void meldungenStartPruefen();   // v482
   const zugangOffen = !document.getElementById("zugang-overlay")?.hidden;
   if (zugangOffen) return;
   if (komfortUserId && !lsGet(KOMFORT.tour + komfortUserId)) { try { localStorage.setItem(VERSION_GESEHEN_KEY, String(APP_VERSION)); } catch {} einfuehrungZeigen(0); return; }
@@ -636,9 +637,11 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 480;   // bei jeder Version mit hochzählen
+const APP_VERSION = 482;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [482, ["✉️ Fehler oder Ergänzung melden: In jeder Personenansicht kannst du dem Eigentümer schreiben, was dir aufgefallen ist. Seine Antwort siehst du unter ⚙ Konto › Meine Meldungen"]],
+  [481, ["❓ Die Hilfe ist neu geordnet und zeigt dir genau das, was du mit deinem Konto tun kannst – auch Tagesblatt, Geschichte der Woche und Vorlesen", "Das Technische Protokoll steht jetzt in der Hilfe ganz unten"]],
   [480, ["🔊 Vorlesen verwendet jetzt die am iPad eingestellte Stimme (Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch, z. B. Martin erweitert), wenn Safari sie der App nicht direkt anbietet"]],
   [479, ["📰 Eine neue Geschichte der Woche erscheint jetzt ganz oben im Tagesblatt, gleich aufgeklappt und groß – auch wenn das Tagesblatt sonst ausgeschaltet ist", "🔊 Der Vorlese-Knopf steht jetzt über der Geschichte, nicht erst am Ende"]],
   [478, ["🔊 Vorlesen: Mit „⏸ Pause“ anhalten, mit „▶︎ Weiter“ fortsetzen, mit „⏹ Beenden“ aufhören – auch lange Geschichten werden jetzt ohne Abbruch vorgelesen", "🔊 Ist am iPad die bessere Stimme „Martin (Erweitert)“ geladen, wird sie jetzt sicher verwendet", "📰 Geschichte der Woche: eine neue Geschichte ist mit „NEU“ markiert; beim ersten Lesen steht, bis wann sie in der Chronik nachzulesen ist"]],

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 480 -->
+    <!-- Version 482 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=480">
+<link rel="stylesheet" href="style.css?v=482">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -44,6 +44,10 @@
       <p class="capture-status">Auf diesem Gerät: <strong id="konto-ich-name">noch nicht festgelegt</strong>. Damit zeigt die App bei jeder Person, wie sie mit dir verwandt ist, und bei „Verwandtschaft ermitteln“ setzt <strong>👤 Ich</strong> dich mit einem Tipp ein. Zum Vorführen einfach vorübergehend jemand anderen wählen.</p>
       <p class="hilfe-knoepfe"><button type="button" id="konto-ich-aendern" class="btn btn--secondary">👤 Ändern</button> <button type="button" id="konto-ich-weg" class="btn btn--ghost" hidden>Entfernen</button></p>
       <div id="konto-ich-suche" class="komfort-suche" hidden></div>
+      <div class="nicht-eigentuemer">
+        <h3>Meine Meldungen</h3>
+        <div id="konto-meldungen" class="konto-meldungen"><p class="capture-status">Noch keine Meldungen.</p></div>
+      </div>
       <h3>Weiteres</h3>
       <button type="button" id="konto-hinweise" class="btn btn--secondary">Vertraulichkeit und Hinweise ansehen</button>
       <div class="nur-eigentuemer">
@@ -113,7 +117,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 480</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 482</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -290,17 +294,6 @@
       <p id="form-message" class="form-message" role="status"></p>
     </form>
 
-    <details class="debug-panel">
-      <summary>Technisches Protokoll (bei Problemen hier nachschauen)</summary>
-      <pre id="debug-log"></pre>
-      <button type="button" id="debug-clear" class="btn btn--ghost">Protokoll leeren</button>
-      <button type="button" id="debug-copy" class="btn btn--secondary">Protokoll kopieren</button>
-      <div class="queue-diagnostic">
-        <strong>Lokale Warteschlange</strong>
-        <button type="button" id="queue-diagnostic-btn" class="btn btn--ghost">Wartende Einträge anzeigen</button>
-        <div id="queue-diagnostic-output" class="queue-diagnostic-output" aria-live="polite"></div>
-      </div>
-    </details>
 
   </section>
 
@@ -513,13 +506,87 @@
   <section id="tab-hilfe" class="tab-panel">
     <div class="field-group hilfe-karte">
       <h2>Hilfe zu Familienspuren</h2>
-      <p>Das Wichtigste in Kürze: schnell erfassen, Personen bearbeiten, wie gespeichert wird, Stammbaum und Sicherheit.</p>
-      <p class="hilfe-knoepfe">
-        <a class="btn btn--secondary" href="Kurzanleitung_Schnell_erfassen.pdf" target="_blank" rel="noopener">📄 Kurzanleitung als PDF (zum Weitergeben)</a>
-        <button type="button" id="konto-oeffnen" class="btn btn--secondary">Mein Konto und Passwort</button>
-        <button type="button" id="hinweise-oeffnen" class="btn btn--secondary">Vertraulichkeit und Hinweise</button>
-        <button type="button" id="hilfe-einfuehrung" class="btn btn--primary">▶︎ Einführung ansehen</button>
+      <p class="hilfe-rolle">
+        <span class="nur-rolle-leser">Du bist als <strong>Leser</strong> angemeldet. Du kannst alles ansehen, suchen, dir vorlesen lassen und die Familienübersicht als PDF erstellen. Ändern kannst du nichts. Fällt dir ein Fehler auf oder weißt du etwas Neues zu einer Person, schick es mit <strong>✉️ Fehler / Ergänzung melden</strong> an den Eigentümer.</span>
+        <span class="nur-rolle-bearbeiter">Du bist als <strong>Bearbeiter</strong> angemeldet. Du kannst alles ansehen, Personen erfassen und ergänzen, Fotos und Sprachnotizen hinzufügen. Löschen, Sicherungen und die Verwaltung macht der Eigentümer. Bist du dir bei etwas unsicher, schick es mit <strong>✉️ Fehler / Ergänzung melden</strong> an ihn.</span>
+        <span class="nur-rolle-eigentuemer">Du bist als <strong>Eigentümer</strong> angemeldet und darfst alles. Mit „👁 als … ansehen“ siehst du die Hilfe so, wie Leser und Bearbeiter sie sehen.</span>
       </p>
+      <p class="hilfe-knoepfe">
+        <a class="btn btn--secondary" data-rolle="bearbeiter" href="Kurzanleitung_Schnell_erfassen.pdf" target="_blank" rel="noopener">📄 Kurzanleitung Erfassen (PDF)</a>
+        <button type="button" id="konto-oeffnen" class="btn btn--secondary">Mein Konto und Passwort</button>
+        <button type="button" id="hinweise-oeffnen" class="btn btn--secondary">Vertraulichkeit</button>
+        <button type="button" id="hilfe-einfuehrung" class="btn btn--primary">▶︎ Einführung ansehen</button>
+        <button type="button" class="btn btn--secondary nicht-eigentuemer" data-meldung-app>✉️ Hinweis zur App</button>
+        <button type="button" class="btn btn--ghost nur-eigentuemer" data-vorschau-rolle="leser">👁 als Leser ansehen</button>
+        <button type="button" class="btn btn--ghost nur-eigentuemer" data-vorschau-rolle="bearbeiter">👁 als Bearbeiter ansehen</button>
+      </p>
+    </div>
+
+    <div class="field-group hilfe-karte">
+      <h3>👤 Personen finden und ansehen</h3>
+      <ul class="hilfe-liste">
+        <li><strong>Bestand:</strong> Hier stehen alle Personen. Tippe auf einen Namen, dann öffnet sich die <strong>Personenansicht</strong> mit Lebensdaten, Familie, Kirchenbuch-Quellen, Wohnorten, Fotos und Sprachnotizen. Das ✕ schließt sie. Die App beginnt immer im Bestand.</li>
+        <li><strong>Suchen:</strong> Es genügen die ersten Buchstaben, Umlaute und Groß-/Kleinschreibung sind egal. Auch nach <strong>Datum</strong> (Geburt oder Tod): „24.10.1875“, „24. Oktober 1875“, „24.10.“ (alle mit diesem Tag), „10.1875“, „Okt 1875“, auch zusammen mit einem Namen, z. B. „Ganahl 3.1.1900“. Das ✕ im Suchfeld löscht den Text.</li>
+        <li><strong>🔎 Alles durchsuchen</strong> (über der Liste): sucht auch in Notizen, Todesumständen, Häusern und im Zeitgeschehen, z. B. „Lawine“, „Amerika“, „Innerberg 21“, „1914-1918“.</li>
+        <li><strong>Weiterklicken und zurück:</strong> Öffnest du aus einer Person heraus ein Kind, einen Elternteil oder Ehepartner, steht oben „← Name“. Damit oder mit ✕ kommst du zur vorherigen Person zurück. Unter jedem Kind steht klein der Ehepartner (∞).</li>
+        <li><strong>🔊 Vorlesen:</strong> In der Personenansicht und bei Geschichten. Der Knopf wechselt zwischen <strong>⏸ Pause</strong> und <strong>▶︎ Weiter</strong>, <strong>⏹ Beenden</strong> hört ganz auf.</li>
+        <li>„<strong>nur Name</strong>“ heißt: Zu dieser Person sind noch keine Lebensdaten bekannt. Über „Anzeigen“ lassen sich solche Personen ausblenden.</li>
+        <li class="nur-rolle-leser">Bei Personen, die noch leben könnten, siehst du aus Rücksicht kein Geburtsdatum.</li>
+      </ul>
+    </div>
+
+    <div class="field-group hilfe-karte">
+      <h3>↔ Wie bin ich verwandt?</h3>
+      <ul class="hilfe-liste">
+        <li><strong>Das bin ich:</strong> Unter <em>⚙ Konto</em> (oben rechts) legst du fest, wer du im Stammbaum bist. Das gilt je Gerät.</li>
+        <li>Danach steht bei jeder Person, wie sie mit dir verwandt ist, z. B. „Das ist deine Großmutter“. <strong>↔ Wie sind wir verwandt?</strong> zeigt den Weg dorthin.</li>
+        <li>Im <em>Stammbaum</em> unter <strong>Verwandtschaft ermitteln</strong> wählst du zwei beliebige Personen. <strong>👤 Ich</strong> setzt dich mit einem Tipp ein.</li>
+      </ul>
+    </div>
+
+    <div class="field-group hilfe-karte">
+      <h3>🌳 Stammbaum</h3>
+      <p>Wähle eine Ausgangsperson. Fünf Ansichten stehen zur Wahl:</p>
+      <ul class="hilfe-liste">
+        <li><strong>Familie:</strong> die Person mit Eltern, Geschwistern, Partnern und Kindern (Standard).</li>
+        <li><strong>Generationen:</strong> Karten nach Generationszeilen.</li>
+        <li><strong>Ahnentafel:</strong> die Vorfahren mit Nummern, 3 bis 6 Generationen.</li>
+        <li><strong>Nachkommen:</strong> einklappbare Liste, mit „Alle öffnen/schließen“.</li>
+        <li><strong>Verwandtschaft als Gebirge:</strong> zeigt den Weg von Person 1 (links) zu Person 2 (rechts). Die Höhe ist die Generation, oben stehen die gemeinsamen Vorfahren (orange umrandet), eine rote ∞-Brücke ist eine Ehe. Mit + / − oder zwei Fingern vergrößern, mit „Liste“ umschalten.</li>
+        <li><strong>Antippen:</strong> Einmal tippen macht die Person zur Mitte, zweimal schnell tippen öffnet sie. Tippen auf die Person in der Mitte öffnet sie direkt.</li>
+        <li><strong>3D-Baum:</strong> Wurzelbaum zum Drehen und Zoomen. Der Knopf „?“ zeigt die Bedienung.</li>
+      </ul>
+      <p>Mit den Stammlinien (z. B. Mangeng – Schrunser Linie, Bartholomäberg Linie) blendest du Linien ein. Verheiratete Frauen erscheinen neben ihrem Mann kurz als „Luise (geb. Mangeng)“.</p>
+    </div>
+
+    <div class="field-group hilfe-karte">
+      <h3>📅 Chronik, Tagesblatt und Geschichte der Woche</h3>
+      <ul class="hilfe-liste">
+        <li><strong>Tagesblatt:</strong> erscheint einmal am Tag von selbst mit Mond nach dem Vorarlberger Kalender, Namenstag, Bauernregel, Kirchenjahr und „heute vor … Jahren“. Mit ‹ und › blätterst du zu anderen Tagen. In der Chronik öffnest du es jederzeit mit „📅 Tagesblatt heute“, ganz unten im Tagesblatt lässt es sich abschalten.</li>
+        <li><strong>📰 Geschichte der Woche:</strong> Jeden Montag kommt eine Geschichte aus alten Montafoner Zeitungen. Ist sie neu, steht sie groß und aufgeklappt oben im Tagesblatt, mit „NEU“. Bis Sonntag kannst du sie in der <em>Chronik</em> nachlesen und dir vorlesen lassen. Unterstrichene Namen sind Personen aus dem Bestand und lassen sich antippen.</li>
+        <li><strong>Zahlen und Rekorde:</strong> älteste Personen, längste Ehen, meiste Kinder, Namen, Todesumstände, Häuser. Der Bestand ist unvollständig, die Zahlen sind eine Orientierung.</li>
+        <li><strong>Zeitgeschehen:</strong> Ereignisse aus Montafon, Vorarlberg und der Welt (⛪ = Bartholomäberg). In der Personenansicht steht, was während ihres Lebens geschah.</li>
+        <li>Mehr dazu direkt in der Chronik unter „ⓘ So funktioniert die Chronik“.</li>
+      </ul>
+    </div>
+
+    <div class="field-group hilfe-karte">
+      <h3>🖼️ Gruppenfotos und 📄 Familienübersicht</h3>
+      <ul class="hilfe-liste">
+        <li><strong>Gruppenfoto:</strong> Tippst du auf einen Namen im Foto, öffnet sich die Person. Das ✕ führt ins Gruppenfoto zurück.</li>
+        <li data-rolle="bearbeiter"><strong>Markieren:</strong> Gruppenfotos hochladen und Personen darauf markieren.</li>
+        <li><strong>Familienübersicht als PDF</strong> (Reiter <em>Import / Export</em>): zum Ansehen oder Ausdrucken. Sie ist <strong>vertraulich</strong> und wird nur nach Absprache mit dem Eigentümer weitergegeben.</li>
+      </ul>
+    </div>
+
+    <div class="field-group hilfe-karte">
+      <h3>✉️ Fehler oder Ergänzung melden</h3>
+      <ul class="hilfe-liste">
+        <li class="nicht-eigentuemer">In jeder Personenansicht gibt es den Knopf <strong>✉️ Fehler / Ergänzung melden</strong>. Wähle, worum es geht (Fehler, Ergänzung, Foto oder Dokument vorhanden, Sonstiges), schreib kurz dazu und wenn möglich, <strong>woher du es weißt</strong> (z. B. „von meiner Mutter“, „steht auf dem Grabstein“).</li>
+        <li class="nicht-eigentuemer">Für Hinweise zur App selbst gibt es oben in der Hilfe <strong>✉️ Hinweis zur App</strong>.</li>
+        <li class="nicht-eigentuemer">Der Eigentümer prüft jede Meldung und trägt sie nach. Unter <em>⚙ Konto → Meine Meldungen</em> siehst du, ob sie erledigt ist, und seine Antwort.</li>
+        <li class="nur-eigentuemer">Leser und Bearbeiter melden Fehler und Ergänzungen über die Personenansicht. Du findest sie unter <em>Verwaltung → 📬 Meldungen</em> und beantwortest sie dort mit „✓ Erledigt“ oder „Nicht übernommen“. Beim Start erinnert die App an offene Meldungen.</li>
+      </ul>
     </div>
 
     <div class="field-group hilfe-karte hilfe-karte--hell" data-rolle="bearbeiter">
@@ -537,109 +604,105 @@
         <ul>
           <li>Zuerst alle Personen eines Partezettels erfassen (Verstorbene, Ehepartner, Kinder), danach die Verwandtschaften verbinden.</li>
           <li>Bei Namen genügen die ersten Buchstaben: In den Suchfeldern wählst du den passenden Treffer aus der Liste.</li>
-          <li><strong>Kirchenbuch-Link:</strong> Eintrag in Matricula öffnen, die Adresse kopieren, beim Bearbeiten neben dem Datum auf ✎ tippen, einfügen und bei „Zeile“ die Zeilennummer eintragen. Die Trauung steht bei der Ehe.</li>
           <li>Doppelt vorhandene Personen vermeiden: vor dem Anlegen im Bestand kurz nach dem Namen suchen.</li>
         </ul>
       </div>
     </div>
 
     <div class="field-group hilfe-karte" data-rolle="bearbeiter">
-      <h3>Person bearbeiten und speichern</h3>
-      <p>So erkennst du, was gespeichert ist:</p>
+      <h3>✏️ Person bearbeiten und speichern</h3>
       <ul class="hilfe-liste">
-        <li><strong>Eltern, Partner und Kinder speichern sofort.</strong> Tippe auf <strong>＋</strong>, wähle zuerst die Person und tippe dann auf „Hinzufügen“. Eine kurze Einblendung bestätigt es, zum Beispiel „Kind hinzugefügt ✓“. Ein zusätzlicher Speichern-Knopf ist nicht nötig.</li>
-        <li><strong>Partner:</strong> Erst die Person wählen, dann erscheint die Art (Ehe ist vorgewählt). Beginn und Ende sind optional. Bestehende Partnerschaften erscheinen als eine Zeile, mit „✎ Bearbeiten“ änderst du Art, Beginn und Ende und tippst dort auf „Partnerschaft speichern“.</li>
+        <li><strong>Eltern, Partner und Kinder speichern sofort.</strong> Tippe auf <strong>＋</strong>, wähle die Person und tippe auf „Hinzufügen“. Eine kurze Einblendung bestätigt es, z. B. „Kind hinzugefügt ✓“.</li>
+        <li><strong>Partner:</strong> Erst die Person wählen, dann die Art (Ehe ist vorgewählt). Beginn und Ende sind optional; mit „✎ Bearbeiten“ änderst du sie und tippst auf „Partnerschaft speichern“. <strong>Ehe nur mit Jahr:</strong> nur das Jahr wählen, Tag und Monat leer lassen.</li>
         <li><strong>Eltern:</strong> Auf ✎ tippen, Vater oder Mutter wählen und „Eltern speichern“ tippen.</li>
-        <li><strong>Angaben zur Person</strong> (Name, Daten, Notiz, Links) speichert die Leiste unten. Sie erscheint erst, wenn du etwas geändert hast: „Nicht gespeicherte Änderungen“ mit <em>Verwerfen</em> und <em>Speichern</em>. Danach steht kurz „Gespeichert ✓“. Schließt du das Fenster vorher, fragt die App nach.</li>
-        <li><strong>Datenprüfung</strong> (Reiter „Verwaltung“, nur Eigentümer): listet mögliche Dubletten und unwahrscheinliche Angaben (Elternalter, Kind nach dem Tod der Mutter, Tod vor Geburt …). „✓ Stimmt so“ blendet einen Fund bei künftigen Prüfungen aus; Dubletten lassen sich zusammenführen.</li>
-        <li><strong>Löschen:</strong> Verknüpfungen (Partner, Kind, Eltern) kannst du mit dem 🗑️-Symbol entfernen. Personen, Fotos und Sprachnotizen löscht nur der Eigentümer. Alles Gelöschte landet zuerst im <strong>Papierkorb</strong> (Reiter „Verwaltung“, nur Eigentümer) und lässt sich dort 30 Tage lang wiederherstellen; danach wird es endgültig entfernt.</li>
-        <li><strong>Plausibilitätsprüfung:</strong> Beim Speichern prüft die App, ob die Daten zusammenpassen. Eine Geburt nach dem Tod oder ein Datum in der Zukunft wird nicht gespeichert. Bei ungewöhnlichen Angaben (sehr hohes Alter, Mutter bei der Geburt zu jung oder zu alt, Kind nach dem Tod der Mutter) fragt die App nach, ob du trotzdem speichern willst.</li>
+        <li><strong>Angaben zur Person</strong> (Name, Daten, Notiz, Links) speichert die Leiste unten. Sie erscheint, sobald du etwas änderst: <em>Verwerfen</em> oder <em>Speichern</em>, danach kurz „Gespeichert ✓“.</li>
+        <li><strong>Kirchenbuch-Link:</strong> Eintrag in Matricula öffnen, Adresse kopieren, neben dem Datum auf ✎ tippen, einfügen und „Zeile“ eintragen. Bei „Seite“ wählst du links oder rechts, wenn auf der Doppelseite zwei Einträge stehen. Die Trauung steht bei der Ehe.</li>
+        <li><strong>Todesumstand:</strong> unter dem Sterbedatum „gefallen“, „vermisst“, „verunglückt“ oder „in der Lawine umgekommen“, mit kurzem Zusatz (z. B. „in Galizien“).</li>
+        <li><strong>Wohnorte:</strong> in der Personenansicht mit ✏️ ändern (Art, Jahr, entfernen, hinzufügen).</li>
+        <li><strong>Plausibilitätsprüfung:</strong> Eine Geburt nach dem Tod oder ein Datum in der Zukunft wird nicht gespeichert. Bei ungewöhnlichen Angaben (sehr hohes Alter, Mutter sehr jung oder alt) fragt die App nach.</li>
+        <li><strong>Löschen:</strong> Verknüpfungen (Partner, Kind, Eltern) entfernst du mit 🗑️. Personen, Fotos und Sprachnotizen löscht nur der Eigentümer.</li>
       </ul>
     </div>
 
-    <div class="field-group hilfe-karte">
-      <h3>Die Bereiche im Überblick</h3>
+    <div class="field-group hilfe-karte" data-rolle="eigentuemer">
+      <h3>🛠 Nur für den Eigentümer</h3>
       <details>
-        <summary><strong>Bestand</strong></summary>
-        <p>Hier findest du alle gespeicherten Personen. Tippe auf den Namen, um die Personenansicht mit Lebensdaten, Familie, Kirchenbuchquellen, Fotos und Sprachnotizen zu öffnen. Das ✕ schließt sie wieder. Beim Start und nach dem Anmelden beginnt die App immer hier.</p>
-      </details>
-      <details>
-        <summary><strong>Stammbaum</strong></summary>
-        <p>Wähle eine Ausgangsperson. Fünf Ansichten stehen zur Wahl:</p>
+        <summary><strong>Verwaltung</strong></summary>
         <ul class="hilfe-liste">
-          <li><strong>Familie:</strong> die Person mit Eltern, Geschwistern, Partnern und Kindern (Standard).</li>
-          <li><strong>Generationen:</strong> Karten nach Generationszeilen.</li>
-          <li><strong>Ahnentafel:</strong> die Vorfahren mit Nummern, 3 bis 6 Generationen.</li>
-          <li><strong>Nachkommen:</strong> einklappbare Liste, mit „Alle öffnen/schließen“.</li>
-          <li><strong>Verwandtschaft als Gebirge:</strong> Bei „Verwandtschaft ermitteln“ zeigt die Grafik den Weg von Person 1 (links) zu Person 2 (rechts). Die Höhe ist die Generation, oben stehen die gemeinsamen Vorfahren (orange umrandet), eine rote ∞-Brücke ist eine Ehe. Mit „Liste“ lässt sich auf die senkrechte Darstellung umschalten. Karten antippen öffnet die Person.</li>
-          <li><strong>Antippen im Stammbaum:</strong> Einmal tippen (Maus: Klick) macht die Person zur Mitte. Zweimal schnell tippen (Maus: Doppelklick) öffnet ihre Personenansicht im Bestand. Tippen auf die Person, die schon in der Mitte steht, öffnet sie direkt.</li>
-          <li><strong>3D-Baum:</strong> Wurzelbaum zum Drehen und Zoomen. Tippen wählt eine Person, <em>Doppeltippen</em> (Maus: Doppelklick) öffnet sie. Der Knopf „?“ zeigt die Bedienung.</li>
+          <li><strong>🔍 Datenprüfung:</strong> Dubletten und unwahrscheinliche Angaben (Elternalter, Kind nach dem Tod der Mutter, Tod vor Geburt …). „✓ Stimmt so“ blendet einen Fund künftig aus, Dubletten lassen sich zusammenführen.</li>
+          <li><strong>🧩 Lücken &amp; Inseln:</strong> Personen ohne Eltern oder Kinder und Gruppen ohne Verbindung zum Hauptstammbaum, mit Hinweisen aus den Notizen.</li>
+          <li><strong>📬 Meldungen:</strong> Fehler und Ergänzungen von Lesern und Bearbeitern, mit Antwort an den Absender.</li>
+          <li><strong>📰 Geschichten:</strong> Geschichten der Woche laden, einplanen, bearbeiten. Der ANNO-Link ist nur für dich sichtbar.</li>
+          <li><strong>📊 Nutzung:</strong> wer wann mit welchem Gerät wie lange in der App war und was angeschaut wurde.</li>
+          <li><strong>🗑️ Papierkorb:</strong> Gelöschtes 30 Tage lang wiederherstellen.</li>
+          <li><strong>Änderungsprotokoll:</strong> wer wann was angelegt, geändert oder gelöscht hat.</li>
         </ul>
-        <p>Mit den Stammlinien (z. B. Mangeng – Schrunser Linie und Bartholomäberg Linie) blendest du Linien ein. <strong>Verwandtschaft ermitteln</strong> zeigt, wie zwei Personen verwandt sind; <strong>👤 Ich</strong> setzt dich mit einem Tipp als Person 1 oder 2 ein. Die Gebirge-Grafik lässt sich mit + / − oder mit zwei Fingern vergrößern. Verheiratete Frauen erscheinen neben ihrem Mann kurz als „Luise (geb. Mangeng)“.</p>
-      </details>
-      <details>
-        <summary><strong>Ersteingabe</strong></summary>
-        <p>Neue Person anlegen: Vorname und Geschlecht sind Pflicht. Dazu Daten, optional die Verwandtschaft zu einer vorhandenen Person, eine Notiz, das Foto des Partezettels und eine Sprachnotiz.</p>
-      </details>
-      <details>
-        <summary><strong>Gruppenfoto</strong></summary>
-        <p>Gruppenfotos verwalten und Personen darauf markieren. Tippst du im Gruppenfoto auf einen Namen, öffnet sich die Person. Das ✕ führt wieder ins Gruppenfoto zurück.</p>
       </details>
       <details>
         <summary><strong>Import / Export</strong></summary>
-        <p>Alle können die <strong>Familienübersicht als PDF</strong> erstellen. Sie ist vertraulich und wird nur nach Absprache mit dem Eigentümer weitergegeben. Das vollständige <strong>Backup</strong> (Daten, Fotos, Sprachnotizen), JSON, GEDCOM und das Wiederherstellen sind dem Eigentümer vorbehalten. Ein Export ist nicht dasselbe wie ein Backup. Für den Eigentümer liegen hier auch der <strong>Hausblätter-Import</strong> und <strong>🕊️ Partezettel auswerten</strong>.</p>
+        <ul class="hilfe-liste">
+          <li><strong>Backup</strong> (Daten, Fotos, Sprachnotizen), JSON, GEDCOM und Wiederherstellen. Ein Export ist kein Backup.</li>
+          <li><strong>Hausblätter-Import:</strong> Import-Datei laden, Abweichungen entscheiden („Bestand stimmt“, „Hausblatt stimmt“, „anderer Wert“), dann „Vorschau erstellen“ und „Import starten“. Neue Personen tragen „aus Hausblatt … · ungeprüft“; der Punkt vor dem Namen zeigt orange = ungeprüft, grün = geprüft. „Import rückgängig“ entfernt alles, was der Import angelegt hat.</li>
+          <li><strong>🕊️ Partezettel auswerten:</strong> ein von Claude vorbereitetes Partezettel-Paket einspielen oder ein einzelnes Foto auswerten. Vorgeschlagen werden Daten, Porträt und Partezettel-Foto; gespeichert wird erst mit „Übernehmen“.</li>
+        </ul>
       </details>
-      <details data-rolle="eigentuemer">
-        <summary><strong>Verwaltung (nur Eigentümer)</strong></summary>
-        <p><strong>Verwaltung:</strong> die <strong>Datenprüfung</strong> (Dubletten, unwahrscheinliche Angaben und Widersprüche in Lebensdaten, Eltern-Kind-Abständen und Ehen – alles mit „✓ Stimmt so“), <strong>Lücken &amp; Inseln</strong> (Personen ohne Eltern oder Kinder und Gruppen, die noch nicht mit dem Hauptstammbaum verbunden sind, samt Hinweisen aus den Notizen), der <strong>Papierkorb</strong> und das <strong>Änderungsprotokoll</strong> – wer wann was angelegt, geändert oder gelöscht hat.</p>
-        <p><strong>Chronik:</strong> Zahlen und Rekorde aus dem Bestand, das Zeitgeschehen, das <strong>📅 Tagesblatt</strong> und <strong>🔎 Alles durchsuchen</strong>. Eine Kurzanleitung steht direkt in der Chronik unter „ⓘ So funktioniert die Chronik“.</p>
-        <p><strong>Das bin ich:</strong> Unter ⚙ Konto legst du fest, wer du im Stammbaum bist. Dann steht bei jeder Person, wie sie mit dir verwandt ist („Das ist deine Großmutter“), und <strong>↔ Wie sind wir verwandt?</strong> zeigt den Weg im Stammbaum.</p>
-        <p class="nur-eigentuemer"><strong>🕊️ Partezettel auswerten</strong> (nur Eigentümer, im Bereich Import / Export): Entweder ein von Claude im Chat vorbereitetes <em>Partezettel-Paket</em> einspielen (mehrere Anzeigen nacheinander) oder – mit eingerichteter KI-Funktion – ein einzelnes Foto auswerten. Aus Namen, Daten, Ehepartner und Kindern wird die passende Person im Bestand gesucht. Vorgeschlagen werden fehlendes Geburts- und Sterbedatum, das Porträt als Schlüsselfoto und der Partezettel als eigenes Foto. Mit „✂️ Ausschnitt anpassen“ lässt sich der Rahmen korrigieren. Abweichende Daten und bei Jahresgedenken nur abgeleitete Sterbejahre sind nicht angehakt. Gespeichert wird erst mit „Übernehmen“.</p>
-        <p><strong>Suchen:</strong> Es genügen die ersten Buchstaben, Umlaute und Groß-/Kleinschreibung sind egal. Auch nach <strong>Datum</strong> (Geburt oder Tod): „24.10.1875“, „24. Oktober 1875“, „24.10.“ (alle mit diesem Tag), „10.1875“ (Monat), „Okt 1875“ – auch zusammen mit einem Namen, z. B. „Ganahl 3.1.1900“. Das <strong>✕</strong> im Suchfeld löscht den Suchtext mit einem Tipp. Neue oder geänderte Personen sind gleich nach dem Speichern überall auffindbar.</p>
-        <p><strong>Weiterklicken und zurück:</strong> Öffnest du aus einer Person heraus ein Kind, einen Elternteil oder Ehepartner, steht oben „← Name“. Damit oder mit ✕ geht es zur vorherigen Person zurück (auch nach dem Bearbeiten), erst danach in den Bestand. Unter jedem Kind steht klein der Ehepartner (∞), bei mehreren Ehen nummeriert; Personen im Bestand sind anklickbar. Personen ganz ohne Lebensdaten tragen im Bestand den Hinweis „nur Name“ und lassen sich über „Anzeigen“ ausblenden.</p>
-        <p><strong>Todesumstand:</strong> In „Bearbeiten“ unter dem Sterbedatum lässt sich „gefallen“, „vermisst“, „verunglückt“ oder „in der Lawine umgekommen“ wählen, mit einem kurzen Zusatz (z. B. „in Galizien“ oder „seit 1960“). Angezeigt wird das in der Personenansicht und auf der Karte im Bestand, z. B. „⚔ gefallen in Galizien“.</p>
-        <p><strong>Ehe nur mit Jahr:</strong> Ist von einer Hochzeit nur das Jahr bekannt, einfach nur das Jahr auswählen und Tag/Monat leer lassen. Angezeigt wird dann z. B. „Hochzeit: 1802 · ca. 17 Jahre“. Dasselbe gilt für das Ende einer Partnerschaft.</p>
-        <p><strong>Kirchenbuch-Seite:</strong> Neben „Zeile“ gibt es „Seite“ (– / links / rechts). „–“ heißt, der Eintrag geht über die ganze Doppelseite; „links“ oder „rechts“, wenn auf der Doppelseite zwei Einträge stehen. Angezeigt wird z. B. „rechte Seite, Zeile 3“.</p>
-        <p><strong>Hausblätter-Import</strong> (Import / Export): Import-Datei laden, dann Abweichungen bei vorhandenen Personen entscheiden („Bestand stimmt“, „Hausblatt stimmt“ oder „anderer Wert“) und bestätigen, ob eine Person schon im Bestand ist. Geändert wird nur, was du bestätigst. Danach „Vorschau erstellen“ und „Import starten“: neue Personen erhalten den Vermerk „aus Hausblatt … · ungeprüft“ (in der Personenansicht „als geprüft markieren“). Ein kleiner Punkt vor dem Namen zeigt den Stand: orange = ungeprüft, grün = geprüft. Im Bestand filtert „Anzeigen“ nach diesen Personen (aus Hausblatt, geprüft, ungeprüft, selbst erfasst). Punkte, Vermerk und Filter sieht nur der Eigentümer. Die Wohnorte (Hausnummern mit Jahr und Quelle) stehen in der Personenansicht für alle: „Geburtshaus“ (belegt), „Elternhaus“ (als Kind der Eltern im Hausblatt), „wohnte“, „zugezogen“; zieht jemand in das Elternhaus des Ehepartners, steht „Haus des Ehepartners“ dabei. Bearbeiter und Eigentümer ändern die Wohnorte mit ✏️ (Art, Jahr, entfernen, hinzufügen). „Import rückgängig“ entfernt alles, was der Import angelegt hat. Möglicherweise noch lebende Personen (ab 1921 geboren, ohne Sterbedatum) kommen in einem eigenen zweiten Durchgang mit eigenem „Rückgängig“.</p>
+      <details>
+        <summary><strong>Konto</strong></summary>
+        <ul class="hilfe-liste">
+          <li><strong>📋 Anmeldungen:</strong> wer die App wann mit welchem Gerät geöffnet hat.</li>
+          <li><strong>👁 Ansicht ausprobieren:</strong> die App als Leser oder Bearbeiter sehen. Die Rechte ändern sich dabei nicht.</li>
+          <li>Neue Konten legst du im Supabase-Dashboard an und trägst die Rolle in <em>benutzerprofil</em> ein. Vergessene Passwörter setzt du dort neu.</li>
+        </ul>
       </details>
     </div>
 
     <div class="field-group hilfe-karte">
       <h3>Rollen</h3>
       <ul class="hilfe-liste">
-        <li><strong>Eigentümer:</strong> darf alles, auch löschen, Backups erstellen und wiederherstellen, den Verlauf sehen.</li>
-        <li><strong>Bearbeiter:</strong> darf Personen anlegen und ändern, Fotos und Aufnahmen hinzufügen und Verknüpfungen entfernen. Nicht erlaubt: Personen, Fotos und Sprachnotizen löschen, Backups.</li>
-        <li><strong>Leser:</strong> darf ansehen.</li>
+        <li><strong>Leser:</strong> darf alles ansehen, vorlesen lassen, die Familienübersicht als PDF erstellen und Fehler oder Ergänzungen melden.</li>
+        <li><strong>Bearbeiter:</strong> darf zusätzlich Personen anlegen und ändern, Fotos und Aufnahmen hinzufügen und Verknüpfungen entfernen. Nicht erlaubt: Personen, Fotos und Sprachnotizen löschen, Sicherungen.</li>
+        <li><strong>Eigentümer:</strong> darf alles, auch löschen, sichern und wiederherstellen, und sieht die Verwaltung.</li>
       </ul>
     </div>
 
     <div class="field-group hilfe-karte">
-      <h3>Handy, iPad und Konto</h3>
+      <h3>📱 Handy, iPad und Konto</h3>
       <ul class="hilfe-liste">
         <li><strong>Als App auf den Home-Bildschirm:</strong> iPhone/iPad: in <em>Safari</em> auf Teilen, „Zum Home-Bildschirm“. Android: in <em>Chrome</em> Menü, „Zum Startbildschirm“. Öffnest du den Link aus WhatsApp, wähle zuerst „In Safari/Chrome öffnen“.</li>
-        <li><strong>Erstes Laden:</strong> Beim ersten Start auf einem Gerät lädt die App einmalig die Personen und Vorschaubilder. Ein Hinweis zeigt den Fortschritt. Danach geht es schnell.</li>
-        <li><strong>Mein Konto:</strong> Tippe oben auf deinen Namen. Dort änderst du dein Passwort (mindestens 10 Zeichen) und meldest dich ab. Hast du es vergessen, setzt es der Eigentümer neu.</li>
+        <li><strong>Erstes Laden:</strong> Beim ersten Start auf einem Gerät lädt die App einmalig die Personen und Vorschaubilder. Danach geht es schnell.</li>
+        <li><strong>Mein Konto:</strong> Tippe oben auf deinen Namen. Dort änderst du dein Passwort (mindestens 10 Zeichen), legst „Das bin ich“ fest und meldest dich ab. Hast du das Passwort vergessen, setzt es der Eigentümer neu.</li>
+        <li><strong>Schönere Vorlese-Stimme:</strong> iPad/iPhone: Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch › <em>Martin</em> → „Erweitert“ laden und als Stimme wählen.</li>
       </ul>
     </div>
 
     <div class="field-group hilfe-karte">
       <h3>Wenn etwas nicht klappt</h3>
       <ul class="hilfe-liste">
-        <li>Eine Änderung fehlt scheinbar: Änderungen erscheinen sofort nach dem Speichern. Fehlt trotzdem etwas, in „Bestand“ auf <em>Aktualisieren</em> tippen und die Verbindung prüfen, bevor du etwas erneut eingibst.</li>
-        <li><strong>Neue Version:</strong> Gibt es eine neue Version, erscheint unten der Hinweis „Neue Version verfügbar“. Ein Tipp auf <em>Jetzt laden</em> genügt; danach zeigt die App kurz, was neu ist.</li>
+        <li>Eine Änderung fehlt scheinbar: Im <em>Bestand</em> auf ⟳ <em>Aktualisieren</em> tippen und die Verbindung prüfen, bevor du etwas erneut eingibst.</li>
+        <li><strong>Neue Version:</strong> Unten erscheint „Neue Version verfügbar“. Ein Tipp auf <em>Jetzt laden</em> genügt, danach zeigt die App kurz, was neu ist.</li>
         <li>„Keine Personen sichtbar“: Dein Konto ist vermutlich noch nicht freigeschaltet. Melde dich beim Eigentümer.</li>
-        <li>Bleibt es unklar: Im Bereich <em>Ersteingabe</em> ganz unten das <em>Technische Protokoll</em> öffnen, auf „Protokoll kopieren“ tippen und es dem Eigentümer schicken.</li>
+        <li>Bleibt es unklar: Unten das <strong>Technische Protokoll</strong> öffnen, „Protokoll kopieren“ tippen und es dem Eigentümer schicken.</li>
       </ul>
+      <details class="debug-panel" id="debug-panel">
+        <summary>Technisches Protokoll (bei Problemen hier nachschauen)</summary>
+        <pre id="debug-log"></pre>
+        <button type="button" id="debug-clear" class="btn btn--ghost">Protokoll leeren</button>
+        <button type="button" id="debug-copy" class="btn btn--secondary">Protokoll kopieren</button>
+        <div class="queue-diagnostic">
+          <strong>Lokale Warteschlange</strong>
+          <button type="button" id="queue-diagnostic-btn" class="btn btn--ghost">Wartende Einträge anzeigen</button>
+          <div id="queue-diagnostic-output" class="queue-diagnostic-output" aria-live="polite"></div>
+        </div>
+      </details>
     </div>
 
     <div class="field-group hilfe-karte">
-      <h3>Tipps und Sicherheit</h3>
+      <h3>Vertraulichkeit und Sorgfalt</h3>
       <ul class="hilfe-liste">
-        <li>Speichere nur Angaben, die du belegen kannst. Unsicheres lieber in die Notiz.</li>
-        <li>Prüfe bei Ehepartnern den Ledigenname und die Ehe- bzw. Lebensdaten.</li>
-        <li>Prüfe nach größeren Ergänzungen, ob Fotos und Familienbeziehungen richtig zugeordnet sind.</li>
         <li>Die Inhalte sind vertraulich: keine Screenshots, Exporte oder Ausdrucke ohne Absprache weitergeben.</li>
-        <li>Das Backup erstellt der Eigentümer regelmäßig und bewahrt es getrennt vom Gerät auf.</li>
+        <li data-rolle="bearbeiter">Speichere nur Angaben, die du belegen kannst. Unsicheres gehört in die Notiz.</li>
+        <li data-rolle="bearbeiter">Prüfe bei Ehepartnern den Ledigenname und die Ehe- bzw. Lebensdaten, nach größeren Ergänzungen auch Fotos und Familienbeziehungen.</li>
+        <li data-rolle="eigentuemer">Das Backup regelmäßig erstellen und getrennt vom Gerät aufbewahren.</li>
       </ul>
       <p class="hilfe-klein">Die verfügbaren Funktionen können sich je nach App-Version unterscheiden.</p>
     </div>
@@ -726,6 +789,7 @@
 
   <section id="tab-verlauf" class="tab-panel">
     <nav class="pruefen-nav" aria-label="Verwaltung">
+      <button type="button" class="btn btn--secondary" data-pruefen-zu="meldungen-box" id="meldungen-nav">📬 Meldungen</button>
       <button type="button" class="btn btn--secondary" data-pruefen-zu="pruef-box">🔍 Datenprüfung</button>
       <button type="button" class="btn btn--secondary" data-pruefen-zu="pruefen-luecken">🧩 Lücken &amp; Inseln</button>
       <button type="button" class="btn btn--secondary" data-pruefen-zu="papierkorb-box">🗑️ Papierkorb</button>
@@ -760,6 +824,17 @@
       <ol id="papierkorb-liste" class="pk-liste"></ol>
       </details>
     </fieldset>
+    <fieldset class="field-group" id="meldungen-box">
+      <legend>📬 Meldungen</legend>
+      <p class="capture-status">Fehler und Ergänzungen, die Leser und Bearbeiter in der Personenansicht melden. Nachtragen tust du selbst; mit „✓ Erledigt“ oder „Nicht übernommen“ bekommt der Absender deine Antwort unter ⚙ Konto zu sehen.</p>
+      <div class="pruef-kopf">
+        <label class="meldungen-filter">Zeigen <select id="meldungen-filter"><option value="offen">offene</option><option value="erledigt">erledigte</option><option value="alle">alle</option></select></label>
+        <button type="button" id="meldungen-laden" class="btn btn--secondary">⟳ Aktualisieren</button>
+      </div>
+      <p id="meldungen-meldung" class="form-message"></p>
+      <div id="meldungen-liste"></div>
+    </fieldset>
+
     <fieldset class="field-group" id="geschichten-box">
       <legend>📰 Geschichten der Woche</legend>
       <p class="capture-status">Jeden Montag erscheint die eingeplante Geschichte im Tagesblatt und in der Chronik und bleibt bis Sonntag sichtbar – danach sehen sie nur noch du hier. Den Link zu ANNO siehst nur du. (SQL Paket 16)</p>
@@ -850,7 +925,7 @@
         </details>
       </section>
       <p class="person-view-hint">Leere Angaben werden ausgeblendet. Über „Bearbeiten“ öffnet sich die vollständige Eingabemaske.</p>
-      <div class="person-view-actions person-view-action-row"><button type="button" id="pv-tree" class="btn btn--secondary btn--full">🌳 Im Stammbaum anzeigen</button><button type="button" id="pv-edit" data-rolle="bearbeiter" class="btn btn--primary btn--full">✏️ Bearbeiten</button></div>
+      <div class="person-view-actions person-view-action-row"><button type="button" id="pv-tree" class="btn btn--secondary btn--full">🌳 Im Stammbaum anzeigen</button><button type="button" id="pv-edit" data-rolle="bearbeiter" class="btn btn--primary btn--full">✏️ Bearbeiten</button><button type="button" id="pv-melden" class="btn btn--secondary btn--full nicht-eigentuemer">✉️ Fehler / Ergänzung melden</button></div>
     </div>
   </div>
 </div>
@@ -1135,18 +1210,18 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=480"></script>
+<script src="hinweise.js?v=482"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=480"></script>
-<script src="erfassung.js?v=480"></script>
-<script src="bestand.js?v=480"></script>
-<script src="person.js?v=480"></script>
-<script src="export.js?v=480"></script>
-<script src="stammbaum.js?v=480"></script>
-<script src="import.js?v=480"></script>
-<script src="komfort.js?v=480"></script>
-<script src="chronik.js?v=480"></script>
-<script src="pruefung.js?v=480"></script>
-<script src="partezettel_ki.js?v=480"></script>
+<script src="grundlagen.js?v=482"></script>
+<script src="erfassung.js?v=482"></script>
+<script src="bestand.js?v=482"></script>
+<script src="person.js?v=482"></script>
+<script src="export.js?v=482"></script>
+<script src="stammbaum.js?v=482"></script>
+<script src="import.js?v=482"></script>
+<script src="komfort.js?v=482"></script>
+<script src="chronik.js?v=482"></script>
+<script src="pruefung.js?v=482"></script>
+<script src="partezettel_ki.js?v=482"></script>
 </body>
 </html>

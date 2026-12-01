@@ -1,5 +1,5 @@
 // Familienspuren – Grundlagen: Supabase-Verbindung, Debug-Protokoll, Bild-Zwischenspeicher, Rollen, Anmeldung
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 480
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 482
 
 
 // ==========================================================
@@ -1195,6 +1195,7 @@ async function kontoOeffnen() {
   document.getElementById("konto-email").textContent = email;
   document.getElementById("konto-rolle").textContent = zugang.kompatibel ? "–" : (ROLLEN_NAMEN[zugang.rolle] || zugang.rolle);
   overlay.hidden = false;
+  if (typeof meldungenEigeneZeigen === "function") void meldungenEigeneZeigen();   // v482
 }
 function kontoSchliessen() { const o = document.getElementById("konto-overlay"); if (o) o.hidden = true; }
 

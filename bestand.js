@@ -1,5 +1,5 @@
 // Familienspuren – Partnerschaften, Personen-Zwischenspeicher, Abgleich, Bestandsliste und Suche
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 480
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 482
 
 // ---------- Partnerschaftslogik ----------
 function datumAnzeige(datum) {
@@ -997,7 +997,7 @@ function ladeHinweisFehler(text) {
 document.addEventListener("DOMContentLoaded", () => {
   // Protokoll direkt aus dem Ladehinweis öffnen
   document.getElementById("lade-hinweis-log")?.addEventListener("click", () => {
-    document.querySelector('.tab-btn[data-tab="erfassen"]')?.click();
+    document.querySelector('.tab-btn[data-tab="hilfe"]')?.click();   // v481: Protokoll steht jetzt in der Hilfe (für alle Rollen)
     const panel = document.querySelector("details.debug-panel");
     if (panel) { panel.open = true; panel.scrollIntoView({ behavior: "smooth", block: "start" }); }
   });

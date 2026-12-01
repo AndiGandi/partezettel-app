@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 480
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 482
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 480
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 482
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -429,7 +429,7 @@ const NUTZUNG = (() => {
   }, TAKT * 1000);
   // Funktionen über Klicks erkennen (nur Art der Funktion, nie Inhalte)
   const KLICKS = [
-    ["#pv-vorlesen", "Vorlesen"], ["#pv-ich-weg", "Wie sind wir verwandt?"], ["#pv-edit", "Bearbeiten geöffnet"],
+    ["#pv-vorlesen", "Vorlesen"], ["#pv-melden", "Meldung geöffnet"], ["#pv-ich-weg", "Wie sind wir verwandt?"], ["#pv-edit", "Bearbeiten geöffnet"],
     ["[data-tb-schritt]", "Tagesblatt geblättert"], ["#pv-zeit-details > summary", "Zeitgeschehen aufgeklappt"], [".tb-holz > summary", "Alte Regeln aufgeklappt"],
     [".chr-link", "Person aus Chronik/Tagesblatt"], ["#chronik-tagesblatt", "Tagesblatt geöffnet"], ["#tree-ohne-toggle", "Stammbaum: ohne Datenblatt"],
     ["#tree-view-classic", "Stammbaum: Familie"], ["#tree-view-cards", "Stammbaum: Generationen"], ["#tree-view-pedigree", "Stammbaum: Ahnentafel"], ["#tree-view-descendants", "Stammbaum: Nachkommen"],
@@ -786,4 +786,163 @@ document.getElementById("geschichten-liste")?.addEventListener("click", async (e
     await gvSpeichern(a.id, { reihenfolge: rb }); await gvSpeichern(b.id, { reihenfolge: ra });
     await geschichtenVerwaltungLaden();
   }
+});
+
+
+// ===================== v482: Meldungen – Fehler und Ergänzungen von Lesern und Bearbeitern =====================
+// Tabelle meldungen (SQL Paket 17). Nur der Eigentümer sieht alle, die anderen nur ihre eigenen.
+const MELDUNG_ARTEN = { fehler: "❗ Fehler", ergaenzung: "➕ Ergänzung", foto: "🖼️ Foto oder Dokument vorhanden", sonstiges: "💬 Sonstiges", app: "📱 Hinweis zur App" };
+const MELDUNG_STATUS = { offen: "⏳ offen", erledigt: "✓ erledigt", abgelehnt: "– nicht übernommen" };
+const MELDUNG_GESEHEN_KEY = "fs-meldung-antwort-gesehen";
+let meldungenListe = [];
+let meldungenNamen = new Map();
+const meldungZeit = (iso) => { try { return nutzungZeitpunkt(iso); } catch { return new Date(iso).toLocaleString("de-AT"); } };
+function meldungFehlerText(error) {
+  if (tabelleFehlt(error)) return "Diese Funktion ist noch nicht eingerichtet. Bitte dem Eigentümer Bescheid geben.";
+  if (/Zu viele Meldungen/i.test(error?.message || "")) return "Heute wurden schon sehr viele Meldungen geschickt. Bitte morgen weiter.";
+  return `Senden fehlgeschlagen: ${error?.message || error}`;
+}
+function meldungFormular({ personId = null, personName = "" } = {}) {
+  const arten = personId ? ["fehler", "ergaenzung", "foto", "sonstiges"] : ["app"];
+  const f = komfortFenster(`
+    <h2>✉️ ${personId ? "Fehler oder Ergänzung melden" : "Hinweis zur App"}</h2>
+    ${personId ? `<p class="meldung-person">zu <strong>${escapeHtml(personName)}</strong></p>` : '<p class="capture-status">Was funktioniert nicht, was ist unklar, was wünschst du dir?</p>'}
+    ${personId ? `<div class="meldung-arten">${arten.map((a, i) => `<label><input type="radio" name="meldung-art" value="${a}"${i === 0 ? " checked" : ""}> ${MELDUNG_ARTEN[a]}</label>`).join("")}</div>` : ""}
+    <label class="field"><span>${personId ? "Was ist dir aufgefallen?" : "Dein Hinweis"}</span><textarea id="meldung-text" rows="5" maxlength="4000" placeholder="${personId ? "z. B. Das Sterbedatum ist der 20.9., nicht der 25.9. – oder: Sie hatte noch eine Schwester Maria." : ""}"></textarea></label>
+    ${personId ? '<label class="field"><span>Woher weißt du das? (freiwillig)</span><input type="text" id="meldung-quelle" maxlength="500" placeholder="z. B. von meiner Mutter, Grabstein, Partezettel, Sterbebuch"></label>' : ""}
+    <p id="meldung-status" class="form-message" role="status"></p>
+    <div class="tour-knoepfe"><button type="button" class="btn btn--ghost" data-meldung-abbrechen>Abbrechen</button><button type="button" class="btn btn--primary" data-meldung-senden>Senden</button></div>`, { klasse: "komfort-fenster--meldung" });
+  f.querySelector("#meldung-text")?.focus();
+  f.querySelector("[data-meldung-abbrechen]").addEventListener("click", komfortFensterZu);
+  const senden = f.querySelector("[data-meldung-senden]");
+  senden.addEventListener("click", async () => {
+    const status = f.querySelector("#meldung-status");
+    const text = f.querySelector("#meldung-text").value.trim();
+    if (!text) { status.textContent = "Bitte kurz beschreiben, worum es geht."; status.className = "form-message is-error"; return; }
+    if (typeof offlineModus !== "undefined" && offlineModus) { status.textContent = "Keine Verbindung – bitte später senden."; status.className = "form-message is-error"; return; }
+    const zeile = {
+      person_id: personId, person_name: personId ? personName : null,
+      art: personId ? (f.querySelector('input[name="meldung-art"]:checked')?.value || "fehler") : "app",
+      text, quelle: f.querySelector("#meldung-quelle")?.value.trim() || null,
+    };
+    senden.disabled = true; status.textContent = "Wird gesendet …"; status.className = "form-message";
+    const { error } = await sb.from("meldungen").insert(zeile);
+    senden.disabled = false;
+    if (error) { status.textContent = meldungFehlerText(error); status.className = "form-message is-error"; return; }
+    f.innerHTML = `<h2>✉️ Danke!</h2><p>Deine Meldung ist beim Eigentümer angekommen. Ob sie erledigt ist und seine Antwort siehst du unter <strong>⚙ Konto → Meine Meldungen</strong>.</p>
+      <div class="tour-knoepfe"><button type="button" class="btn btn--primary" data-meldung-ok>OK</button></div>`;
+    f.querySelector("[data-meldung-ok]").addEventListener("click", komfortFensterZu);
+  });
+}
+document.getElementById("pv-melden")?.addEventListener("click", () => {
+  if (!currentPersonViewId) return;
+  // Name so, wie er in der Personenansicht steht (der Stammbaum ist evtl. noch nicht geladen)
+  const txt = (id) => { const el = document.getElementById(id); return el && !el.hidden ? el.textContent.trim() : ""; };
+  let name = [txt("pv-name"), txt("pv-maiden")].filter(Boolean).join(" ");
+  const leben = txt("pv-lifetime");
+  if (leben) name += ` · ${leben}`;
+  if (!name) { try { name = treePersonLabel(currentPersonViewId); } catch {} }
+  meldungFormular({ personId: currentPersonViewId, personName: name });
+});
+document.addEventListener("click", (e) => { if (e.target.closest?.("[data-meldung-app]")) meldungFormular({}); });
+
+// Absender: eigene Meldungen im Konto
+async function meldungenEigeneZeigen() {
+  const ziel = document.getElementById("konto-meldungen");
+  if (!ziel || rolleIstEigentuemer()) return;
+  const { data, error } = await sb.from("meldungen").select("id, person_id, person_name, art, text, status, antwort, erstellt_am, bearbeitet_am").order("erstellt_am", { ascending: false }).limit(50);
+  if (error) { ziel.innerHTML = `<p class="capture-status">${tabelleFehlt(error) ? "Meldungen sind noch nicht eingerichtet." : escapeHtml(error.message)}</p>`; return; }
+  if (!data?.length) { ziel.innerHTML = '<p class="capture-status">Noch keine Meldungen. In jeder Personenansicht kannst du mit ✉️ Fehler oder Ergänzungen melden.</p>'; return; }
+  const gesehen = localStorage.getItem(MELDUNG_GESEHEN_KEY) || "";
+  ziel.innerHTML = data.map((m) => {
+    const neu = m.bearbeitet_am && m.bearbeitet_am > gesehen;
+    return `<div class="meldung-karte meldung--${escapeHtml(m.status)}">
+      <div class="mk-kopf"><span>${MELDUNG_ARTEN[m.art] || escapeHtml(m.art)}</span>${m.person_name ? ` · <strong>${escapeHtml(m.person_name)}</strong>` : ""}<span class="mk-zeit">${meldungZeit(m.erstellt_am)}</span></div>
+      <p class="mk-text">${escapeHtml(m.text)}</p>
+      <p class="mk-status">${MELDUNG_STATUS[m.status] || escapeHtml(m.status)}${neu ? ' <span class="geschichte-neu">NEU</span>' : ""}</p>
+      ${m.antwort ? `<p class="mk-antwort">💬 ${escapeHtml(m.antwort)}</p>` : ""}
+    </div>`;
+  }).join("");
+  try { localStorage.setItem(MELDUNG_GESEHEN_KEY, new Date().toISOString()); } catch {}
+}
+
+// Beim Start: Eigentümer → offene Meldungen; andere → neue Antworten
+async function meldungenStartPruefen() {
+  try {
+    if (typeof offlineModus !== "undefined" && offlineModus) return;
+    if (rolleIstEigentuemer()) {
+      const { count, error } = await sb.from("meldungen").select("id", { count: "exact", head: true }).eq("status", "offen");
+      if (error) return;
+      const nav = document.getElementById("meldungen-nav");
+      if (nav) nav.textContent = count ? `📬 Meldungen (${count})` : "📬 Meldungen";
+      if (count) zeigeToast(`📬 ${count} ${count === 1 ? "offene Meldung" : "offene Meldungen"} – unter Verwaltung › Meldungen`);
+      return;
+    }
+    const gesehen = localStorage.getItem(MELDUNG_GESEHEN_KEY) || "1970-01-01T00:00:00Z";
+    const { count, error } = await sb.from("meldungen").select("id", { count: "exact", head: true }).gt("bearbeitet_am", gesehen);
+    if (!error && count) zeigeToast(`✉️ ${count === 1 ? "Deine Meldung wurde" : `${count} Meldungen wurden`} beantwortet – unter ⚙ Konto › Meine Meldungen`);
+  } catch {}
+}
+
+// Eigentümer: Verwaltung › Meldungen
+function meldungenMeldung(t, fehler = false) { const el = document.getElementById("meldungen-meldung"); if (el) { el.textContent = t; el.className = `form-message${fehler ? " is-error" : ""}`; } }
+async function meldungenVerwaltungLaden() {
+  const ziel = document.getElementById("meldungen-liste");
+  if (!ziel) return;
+  meldungenMeldung("Lade …");
+  const { data, error } = await sb.from("meldungen").select("*").order("erstellt_am", { ascending: false }).limit(500);
+  if (error) { ziel.innerHTML = ""; meldungenMeldung(tabelleFehlt(error) ? "Die Meldungen sind noch nicht eingerichtet (SQL Paket 17 ausführen)." : error.message, !tabelleFehlt(error)); return; }
+  meldungenListe = data || [];
+  const ids = [...new Set(meldungenListe.map((m) => m.user_id))];
+  if (ids.length) {
+    const { data: prof } = await sb.from("benutzerprofil").select("user_id, anzeigename").in("user_id", ids);
+    meldungenNamen = new Map((prof || []).map((p) => [p.user_id, p.anzeigename]));
+  }
+  const offen = meldungenListe.filter((m) => m.status === "offen").length;
+  const nav = document.getElementById("meldungen-nav");
+  if (nav) nav.textContent = offen ? `📬 Meldungen (${offen})` : "📬 Meldungen";
+  meldungenMeldung(`${offen} offen · ${meldungenListe.length} insgesamt`);
+  meldungenRendern();
+}
+function meldungenRendern() {
+  const ziel = document.getElementById("meldungen-liste");
+  if (!ziel) return;
+  const filter = document.getElementById("meldungen-filter")?.value || "offen";
+  const liste = meldungenListe.filter((m) => filter === "alle" || (filter === "offen" ? m.status === "offen" : m.status !== "offen"));
+  if (!liste.length) { ziel.innerHTML = `<p class="capture-status">${filter === "offen" ? "Keine offenen Meldungen. 👍" : "Keine Einträge."}</p>`; return; }
+  ziel.innerHTML = liste.map((m) => {
+    const wer = meldungenNamen.get(m.user_id) || "?";
+    const person = m.person_id
+      ? `<button type="button" class="mk-person" data-meldung-person="${escapeHtml(m.person_id)}">👤 ${escapeHtml(m.person_name || "Person öffnen")}</button>`
+      : (m.person_name ? `<span class="mk-person">👤 ${escapeHtml(m.person_name)} (nicht mehr im Bestand)</span>` : "");
+    return `<div class="meldung-karte meldung--${escapeHtml(m.status)}" data-meldung="${escapeHtml(m.id)}">
+      <div class="mk-kopf"><span>${MELDUNG_ARTEN[m.art] || escapeHtml(m.art)}</span><span>von <strong>${escapeHtml(wer)}</strong></span><span class="mk-zeit">${meldungZeit(m.erstellt_am)}</span></div>
+      ${person}
+      <p class="mk-text">${escapeHtml(m.text)}</p>
+      ${m.quelle ? `<p class="mk-quelle">Quelle: ${escapeHtml(m.quelle)}</p>` : ""}
+      ${m.status === "offen" ? `
+        <label class="field mk-antwort-feld"><span>Antwort an ${escapeHtml(wer)} (freiwillig)</span><textarea rows="2" maxlength="2000" data-meldung-antwort placeholder="z. B. Danke, ist eingetragen!"></textarea></label>
+        <div class="mk-knoepfe"><button type="button" class="btn btn--primary" data-meldung-status="erledigt">✓ Erledigt</button><button type="button" class="btn btn--secondary" data-meldung-status="abgelehnt">Nicht übernommen</button></div>`
+      : `<p class="mk-status">${MELDUNG_STATUS[m.status] || escapeHtml(m.status)}${m.bearbeitet_am ? ` · ${meldungZeit(m.bearbeitet_am)}` : ""}</p>
+        ${m.antwort ? `<p class="mk-antwort">💬 ${escapeHtml(m.antwort)}</p>` : ""}
+        <div class="mk-knoepfe"><button type="button" class="btn btn--ghost" data-meldung-status="offen">↺ Wieder öffnen</button></div>`}
+    </div>`;
+  }).join("");
+}
+document.getElementById("meldungen-laden")?.addEventListener("click", meldungenVerwaltungLaden);
+document.getElementById("meldungen-filter")?.addEventListener("change", meldungenRendern);
+document.getElementById("meldungen-nav")?.addEventListener("click", () => { void meldungenVerwaltungLaden(); });
+document.getElementById("meldungen-liste")?.addEventListener("click", async (e) => {
+  const p = e.target.closest("[data-meldung-person]");
+  if (p) { openPersonDetail(p.dataset.meldungPerson); return; }
+  const b = e.target.closest("[data-meldung-status]");
+  if (!b) return;
+  const karte = b.closest("[data-meldung]");
+  const neu = b.dataset.meldungStatus;
+  const aenderung = { status: neu };
+  if (neu !== "offen") { const a = karte.querySelector("[data-meldung-antwort]")?.value.trim(); aenderung.antwort = a || null; }
+  b.disabled = true;
+  const { error } = await sb.from("meldungen").update(aenderung).eq("id", karte.dataset.meldung);
+  if (error) { b.disabled = false; meldungenMeldung(`Speichern fehlgeschlagen: ${error.message}`, true); return; }
+  await meldungenVerwaltungLaden();
 });
