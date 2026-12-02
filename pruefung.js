@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 486
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 487
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 486
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 487
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -1014,6 +1014,7 @@ function vwBereichSetzen(fs, offen, merken = true) {
     try { localStorage.setItem(VW_OFFEN_KEY, JSON.stringify([...l])); } catch {}
   }
   if (offen && warZu && fs.id === "meldungen-box" && typeof meldungenVerwaltungLaden === "function" && !meldungenListe.length) void meldungenVerwaltungLaden();
+  if (offen && warZu && fs.id === "konten-box" && typeof kontenLaden === "function" && !kontenListe.length) void kontenLaden();   // v487
 }
 function vwZahlSetzen(id, n, wort = "") {
   const z = document.querySelector(`#${id} > legend .vw-zahl`);
@@ -1037,4 +1038,177 @@ function vwZahlSetzen(id, n, wort = "") {
 document.querySelector(".pruefen-nav")?.addEventListener("click", (e) => {
   const b = e.target.closest("[data-vw-alle]"); if (!b) return;
   vwBereiche().filter((fs) => !fs.hidden).forEach((fs) => vwBereichSetzen(fs, b.dataset.vwAlle === "auf"));
+});
+
+// ===== v487: Verwaltung › 👥 Konten (Paket 19) – Liste, Rolle, Sperren, Passwort, neues Konto =====
+let kontenListe = [];
+let kontenZuletzt = new Map();
+const KONTO_WOERTER = ["Zimba", "Tobel", "Maisaess", "Alpe", "Gargellen", "Silbertal", "Kristberg", "Hochjoch", "Vandans", "Raetikon", "Heustadel", "Schruns", "Valisera", "Gauertal", "Bartholomae", "Innerberg"];
+function kontoPasswortVorschlag() {
+  const r = new Uint32Array(3); crypto.getRandomValues(r);
+  return `${KONTO_WOERTER[r[0] % KONTO_WOERTER.length]}-${KONTO_WOERTER[r[1] % KONTO_WOERTER.length]}-${1000 + (r[2] % 9000)}`;
+}
+function kontoMailVorschlag(name) {
+  const eigen = (typeof sb !== "undefined" && kontoEigeneMail) || "";
+  const [lokal, domain] = eigen.split("@");
+  const kurz = String(name || "").trim().toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]/g, "");
+  if (!lokal || !domain || !kurz) return "";
+  return `${lokal.split("+")[0]}+${kurz}@${domain}`;
+}
+let kontoEigeneMail = "";
+async function kontoIchLaden() {
+  try { const { data } = await sb.auth.getSession(); kontoEigeneMail = data?.session?.user?.email || ""; kontenEigeneId = data?.session?.user?.id || ""; } catch {}
+}
+function kontenMeldung(t, fehler = false) { const m = document.getElementById("konten-meldung"); if (m) { m.textContent = t || ""; m.classList.toggle("is-error", !!fehler); } }
+function kontenFehlerText(e) {
+  const t = e?.message || String(e || "");
+  return /fs_kont|function|schema cache|does not exist/i.test(t) ? "Die Konten-Verwaltung ist noch nicht eingerichtet (SQL Paket 19 in Supabase ausführen)." : t;
+}
+async function kontenLaden() {
+  const ziel = document.getElementById("konten-liste");
+  if (!ziel || typeof sb === "undefined" || !sb) return;
+  ziel.innerHTML = '<p class="capture-status">Wird geladen …</p>';
+  await kontoIchLaden();
+  let k, n;
+  try {
+    [k, n] = await Promise.all([
+      sb.rpc("fs_konten_liste"),
+      sb.from("nutzung").select("user_id, beginn").order("beginn", { ascending: false }).limit(1000),
+    ]);
+  } catch (e) { k = { error: e }; n = { error: e }; }
+  if (k.error) { ziel.innerHTML = ""; kontenMeldung(kontenFehlerText(k.error), true); return; }
+  kontenMeldung("");
+  kontenListe = k.data || [];
+  kontenZuletzt = new Map();
+  for (const z of (n.error ? [] : n.data || [])) if (!kontenZuletzt.has(z.user_id)) kontenZuletzt.set(z.user_id, z.beginn);
+  kontenRendern();
+}
+let kontenEigeneId = "";
+const KONTO_ROLLE_TEXT = { eigentuemer: "Eigentümer", bearbeiter: "Bearbeiter", leser: "Leser" };
+function kontoZuletztText(k) {
+  const a = kontenZuletzt.get(k.user_id), b = k.zuletzt_angemeldet;
+  const z = [a, b].filter(Boolean).sort().pop();
+  return z ? `zuletzt aktiv ${nutzungZeitpunkt(z)}` : "noch nie angemeldet";
+}
+function kontenRendern() {
+  const ziel = document.getElementById("konten-liste");
+  if (!ziel) return;
+  const anonym = kontenListe.filter((k) => k.anonym);
+  const echte = kontenListe.filter((k) => !k.anonym);
+  vwZahlSetzen("konten-box", echte.filter((k) => k.rolle).length);
+  ziel.innerHTML = echte.map((k) => {
+    const eigen = k.user_id === kontenEigeneId || k.rolle === "eigentuemer";
+    const nie = !kontenZuletzt.has(k.user_id) && !k.zuletzt_angemeldet;
+    const kopf = `<div class="konto-kopf"><strong>${escapeHtml(k.anzeigename || "– ohne Profil –")}</strong>
+        <span class="konto-rolle konto-rolle--${escapeHtml(k.rolle || "keine")}">${k.rolle ? KONTO_ROLLE_TEXT[k.rolle] || escapeHtml(k.rolle) : "kein Zugriff"}</span>${k.aktiv === false ? '<span class="konto-rolle konto-rolle--gesperrt">gesperrt</span>' : ""}</div>
+      <div class="konto-info">${escapeHtml(k.email || "")} · <span class="${nie ? "konto-nie" : ""}">${kontoZuletztText(k)}</span></div>`;
+    if (eigen) return `<div class="konto-karte konto-karte--eigen" data-konto="${escapeHtml(k.user_id)}">${kopf}<div class="konto-info">${k.user_id === kontenEigeneId ? "Das bist du – Passwort unter ⚙ Konto." : "Eigentümer – nur per SQL änderbar."}</div></div>`;
+    if (!k.rolle) return `<div class="konto-karte" data-konto="${escapeHtml(k.user_id)}">${kopf}
+      <div class="konto-knoepfe"><input type="text" data-konto-name placeholder="Vorname" maxlength="60" value="${escapeHtml(((k.email || "").split("@")[0].split("+")[1] || "").replace(/^./, (c) => c.toUpperCase()))}">
+        <select data-konto-neurolle><option value="leser">Leser</option><option value="bearbeiter">Bearbeiter</option></select>
+        <button type="button" class="btn btn--secondary" data-konto-freischalten>✓ Freischalten</button></div></div>`;
+    return `<div class="konto-karte${k.aktiv === false ? " konto-karte--gesperrt" : ""}" data-konto="${escapeHtml(k.user_id)}">${kopf}
+      <div class="konto-knoepfe">
+        <label>Rolle <select data-konto-rolle><option value="leser"${k.rolle === "leser" ? " selected" : ""}>Leser – nur lesen</option><option value="bearbeiter"${k.rolle === "bearbeiter" ? " selected" : ""}>Bearbeiter – erfassen und ändern</option></select></label>
+        <button type="button" class="btn btn--secondary" data-konto-passwort>🔑 Neues Passwort</button>
+        <button type="button" class="btn btn--secondary" data-konto-sperren>${k.aktiv === false ? "🔓 Freigeben" : "⛔ Sperren"}</button>
+      </div><div class="konto-extra"></div></div>`;
+  }).join("") + (anonym.length ? `<p class="capture-status konto-anonym">${anonym.length} anonyme ${anonym.length === 1 ? "Altkonto" : "Altkonten"} aus der Anfangszeit ohne Zugriff – im Supabase-Dashboard unter Authentication › Users löschbar.</p>` : "");
+}
+function kontoZugangsText(name, mail, pw) {
+  const adresse = `${location.origin}${location.pathname.replace(/index\.html$/, "")}`;
+  return `Familienspuren – dein Zugang\n\nAdresse: ${adresse}\nAnmeldename: ${mail}\nPasswort: ${pw}\n\nTipp: Die Seite im Browser öffnen und über „Teilen › Zum Home-Bildschirm“ als App ablegen. Nach der ersten Anmeldung kannst du unter ⚙ Konto ein eigenes Passwort wählen.`;
+}
+function kontoZugangsHtml(name, mail, pw) {
+  return `<div class="konto-zugang"><p><strong>Zugangsdaten für ${escapeHtml(name)}</strong> – jetzt kopieren und weitergeben, das Passwort wird nirgends gespeichert:</p>
+    <pre>${escapeHtml(kontoZugangsText(name, mail, pw))}</pre>
+    <div class="konto-knoepfe"><button type="button" class="btn btn--primary" data-konto-kopieren>📋 Kopieren</button>${navigator.share ? '<button type="button" class="btn btn--secondary" data-konto-teilen>📤 Teilen</button>' : ""}</div></div>`;
+}
+async function kontoSetzen(k, aenderung, okText) {
+  const { error } = await sb.rpc("fs_konto_setzen", { p_user: k.user_id, p_rolle: aenderung.rolle ?? k.rolle, p_name: aenderung.name ?? k.anzeigename, p_aktiv: aenderung.aktiv ?? (k.aktiv !== false) });
+  if (error) { kontenMeldung(kontenFehlerText(error), true); kontenRendern(); return false; }
+  kontenMeldung(okText);
+  await kontenLaden();
+  kontenMeldung(okText);
+  return true;
+}
+async function kontoNeuFormular() {
+  const box = document.getElementById("konten-neu");
+  if (!box) return;
+  if (!kontoEigeneMail) await kontoIchLaden();
+  box.hidden = false;
+  box.innerHTML = `<div class="gv-editor"><h4>➕ Neues Konto</h4>
+    <div class="gv-zeile">
+      <label class="field"><span>Vorname (so erscheint er in der App)</span><input type="text" id="kn-name" maxlength="60"></label>
+      <label class="field"><span>Rolle</span><select id="kn-rolle"><option value="leser">Leser – nur lesen</option><option value="bearbeiter">Bearbeiter – erfassen und ändern</option></select></label>
+    </div>
+    <label class="field"><span>Anmeldename (eine E-Mail-Adresse, muss kein echtes Postfach sein)</span><input type="email" id="kn-mail" maxlength="120" autocomplete="off"></label>
+    <label class="field"><span>Startpasswort (mindestens 10 Zeichen)</span><span class="konto-pw-zeile"><input type="text" id="kn-pw" maxlength="72" autocomplete="off" value="${kontoPasswortVorschlag()}"><button type="button" class="btn btn--secondary" id="kn-pw-neu" title="Anderen Vorschlag">🎲</button></span></label>
+    <div class="gv-knoepfe"><button type="button" class="btn btn--primary" id="kn-anlegen">Konto anlegen</button><button type="button" class="btn btn--secondary" id="kn-abbrechen">Abbrechen</button></div>
+    <div id="kn-ergebnis"></div></div>`;
+  const name = box.querySelector("#kn-name"), mail = box.querySelector("#kn-mail");
+  let mailSelbst = false;
+  mail.addEventListener("input", () => { mailSelbst = true; });
+  name.addEventListener("input", () => { if (!mailSelbst) mail.value = kontoMailVorschlag(name.value); });
+  box.querySelector("#kn-pw-neu").addEventListener("click", () => { box.querySelector("#kn-pw").value = kontoPasswortVorschlag(); });
+  box.querySelector("#kn-abbrechen").addEventListener("click", () => { box.hidden = true; box.innerHTML = ""; });
+  box.querySelector("#kn-anlegen").addEventListener("click", async (e) => {
+    const n = name.value.trim(), m = mail.value.trim().toLowerCase(), pw = box.querySelector("#kn-pw").value, rolle = box.querySelector("#kn-rolle").value;
+    if (!n) { kontenMeldung("Bitte einen Vornamen eingeben.", true); name.focus(); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) { kontenMeldung("Der Anmeldename muss wie eine E-Mail-Adresse aussehen.", true); mail.focus(); return; }
+    if (pw.length < 10) { kontenMeldung("Das Passwort braucht mindestens 10 Zeichen.", true); return; }
+    e.target.disabled = true;
+    const { error } = await sb.rpc("fs_konto_anlegen", { p_email: m, p_passwort: pw, p_name: n, p_rolle: rolle });
+    e.target.disabled = false;
+    if (error) { kontenMeldung(kontenFehlerText(error), true); return; }
+    kontenMeldung(`${n} ist angelegt (${KONTO_ROLLE_TEXT[rolle]}).`);
+    box.querySelector(".gv-editor").innerHTML = `<h4>✓ ${escapeHtml(n)} angelegt</h4>${kontoZugangsHtml(n, m, pw)}<div class="gv-knoepfe"><button type="button" class="btn btn--secondary" id="kn-fertig">Fertig</button></div>`;
+    box.querySelector("#kn-fertig").addEventListener("click", () => { box.hidden = true; box.innerHTML = ""; });
+    await kontenLaden();
+    kontenMeldung(`${n} ist angelegt (${KONTO_ROLLE_TEXT[rolle]}).`);
+  });
+  name.focus();
+}
+document.getElementById("konten-laden")?.addEventListener("click", kontenLaden);
+document.getElementById("konten-neu-knopf")?.addEventListener("click", kontoNeuFormular);
+document.getElementById("konten-nav")?.addEventListener("click", () => { if (!kontenListe.length) void kontenLaden(); });
+document.getElementById("tab-verlauf")?.addEventListener("click", async (e) => {
+  const kopieren = e.target.closest("[data-konto-kopieren], [data-konto-teilen]");
+  if (kopieren) {
+    const text = kopieren.closest(".konto-zugang")?.querySelector("pre")?.textContent || "";
+    if (kopieren.hasAttribute("data-konto-teilen")) { try { await navigator.share({ text }); } catch {} return; }
+    try { await navigator.clipboard.writeText(text); kopieren.textContent = "✓ Kopiert"; } catch { kontenMeldung("Kopieren ging nicht – bitte den Text markieren und kopieren.", true); }
+    return;
+  }
+  const karte = e.target.closest(".konto-karte");
+  if (!karte) return;
+  const k = kontenListe.find((x) => x.user_id === karte.dataset.konto);
+  if (!k) return;
+  if (e.target.closest("[data-konto-freischalten]")) {
+    const name = karte.querySelector("[data-konto-name]").value.trim();
+    if (!name) { kontenMeldung("Bitte einen Vornamen eingeben.", true); return; }
+    const rolle = karte.querySelector("[data-konto-neurolle]").value;
+    await kontoSetzen(k, { rolle, name, aktiv: true }, `${name} ist freigeschaltet (${KONTO_ROLLE_TEXT[rolle]}).`);
+  } else if (e.target.closest("[data-konto-sperren]")) {
+    const sperren = k.aktiv !== false;
+    if (sperren && !window.confirm(`${k.anzeigename} sperren? Beim nächsten Öffnen kommt nur noch „kein Zugriff“. Daten bleiben erhalten, Freigeben geht jederzeit.`)) return;
+    await kontoSetzen(k, { aktiv: !sperren }, sperren ? `${k.anzeigename} ist gesperrt.` : `${k.anzeigename} ist wieder freigegeben.`);
+  } else if (e.target.closest("[data-konto-passwort]")) {
+    const extra = karte.querySelector(".konto-extra");
+    extra.innerHTML = `<span class="konto-pw-zeile"><input type="text" data-konto-pw value="${kontoPasswortVorschlag()}" maxlength="72" autocomplete="off"><button type="button" class="btn btn--primary" data-konto-pw-setzen>Passwort setzen</button></span>`;
+  } else if (e.target.closest("[data-konto-pw-setzen]")) {
+    const pw = karte.querySelector("[data-konto-pw]").value;
+    if (pw.length < 10) { kontenMeldung("Das Passwort braucht mindestens 10 Zeichen.", true); return; }
+    const { error } = await sb.rpc("fs_konto_passwort", { p_user: k.user_id, p_passwort: pw });
+    if (error) { kontenMeldung(kontenFehlerText(error), true); return; }
+    kontenMeldung(`Neues Passwort für ${k.anzeigename} gesetzt.`);
+    karte.querySelector(".konto-extra").innerHTML = kontoZugangsHtml(k.anzeigename, k.email, pw);
+  }
+});
+document.getElementById("tab-verlauf")?.addEventListener("change", async (e) => {
+  const sel = e.target.closest("[data-konto-rolle]");
+  if (!sel) return;
+  const k = kontenListe.find((x) => x.user_id === sel.closest(".konto-karte")?.dataset.konto);
+  if (!k || sel.value === k.rolle) return;
+  await kontoSetzen(k, { rolle: sel.value }, `${k.anzeigename} ist jetzt ${KONTO_ROLLE_TEXT[sel.value]} – gilt beim nächsten Öffnen der App.`);
 });

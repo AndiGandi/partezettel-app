@@ -1,5 +1,5 @@
 // Familienspuren – Personenansicht und Bearbeiten: Felder, Fotos, Gruppenfoto, Sprachnotizen, Familie, Löschen
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 486
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 487
 
 // ==========================================================
 // PERSON-DETAIL / BEARBEITEN

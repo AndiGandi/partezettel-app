@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 486 -->
+    <!-- Version 487 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=486">
+<link rel="stylesheet" href="style.css?v=487">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -117,7 +117,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 486</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 487</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -633,6 +633,7 @@
           <li><strong>🧩 Lücken &amp; Inseln:</strong> Personen ohne Eltern oder Kinder und Gruppen ohne Verbindung zum Hauptstammbaum, mit Hinweisen aus den Notizen.</li>
           <li><strong>📬 Meldungen:</strong> Fehler und Ergänzungen von Lesern und Bearbeitern, mit Antwort an den Absender.</li>
           <li><strong>📰 Geschichten:</strong> Geschichten der Woche laden, einplanen, bearbeiten. Der ANNO-Link ist nur für dich sichtbar.</li>
+          <li><strong>👥 Konten:</strong> alle Konten mit letzter Aktivität, Rolle Leser/Bearbeiter umstellen, sperren und freigeben, neues Passwort vergeben und neue Konten anlegen – die Zugangsdaten zum Weiterschicken werden gleich mitgeliefert.</li>
           <li><strong>📊 Nutzung:</strong> wer wann mit welchem Gerät wie lange in der App war und was angeschaut wurde.</li>
           <li><strong>🗑️ Papierkorb:</strong> Gelöschtes 30 Tage lang wiederherstellen.</li>
           <li><strong>Änderungsprotokoll:</strong> wer wann was angelegt, geändert oder gelöscht hat.</li>
@@ -796,6 +797,7 @@
       <button type="button" class="btn btn--secondary" data-pruefen-zu="verlauf-protokoll">🕘 Änderungsprotokoll</button>
       <button type="button" class="btn btn--secondary" data-pruefen-zu="nutzung-box">📊 Nutzung</button>
       <button type="button" class="btn btn--secondary" data-pruefen-zu="geschichten-box">📰 Geschichten</button>
+      <button type="button" class="btn btn--secondary" data-pruefen-zu="konten-box" id="konten-nav">👥 Konten</button>
       <span class="vw-alle"><button type="button" class="btn btn--ghost" data-vw-alle="auf">▾ Alle auf</button><button type="button" class="btn btn--ghost" data-vw-alle="zu">▸ Alle zu</button></span>
     </nav>
     <fieldset class="field-group" id="pruef-box">
@@ -832,6 +834,18 @@
       </div>
       <p id="meldungen-meldung" class="form-message"></p>
       <div id="meldungen-liste"></div>
+    </fieldset>
+
+    <fieldset class="field-group" id="konten-box">
+      <legend>👥 Konten</legend>
+      <p class="capture-status">Wer die App benutzen darf. <strong>Leser</strong> sehen alles und können Fehler melden, <strong>Bearbeiter</strong> dürfen zusätzlich erfassen und ändern. Änderungen gelten beim nächsten Öffnen der App. Gesperrte Konten sehen nur „kein Zugriff“, ihre Einträge bleiben erhalten. (SQL Paket 19)</p>
+      <div class="pruef-kopf">
+        <button type="button" id="konten-neu-knopf" class="btn btn--primary">➕ Neues Konto</button>
+        <button type="button" id="konten-laden" class="btn btn--secondary">⟳ Aktualisieren</button>
+      </div>
+      <p id="konten-meldung" class="form-message"></p>
+      <div id="konten-neu" hidden></div>
+      <div id="konten-liste" class="konten-liste"></div>
     </fieldset>
 
     <fieldset class="field-group" id="geschichten-box">
@@ -1209,18 +1223,18 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=486"></script>
+<script src="hinweise.js?v=487"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=486"></script>
-<script src="erfassung.js?v=486"></script>
-<script src="bestand.js?v=486"></script>
-<script src="person.js?v=486"></script>
-<script src="export.js?v=486"></script>
-<script src="stammbaum.js?v=486"></script>
-<script src="import.js?v=486"></script>
-<script src="komfort.js?v=486"></script>
-<script src="chronik.js?v=486"></script>
-<script src="pruefung.js?v=486"></script>
-<script src="partezettel_ki.js?v=486"></script>
+<script src="grundlagen.js?v=487"></script>
+<script src="erfassung.js?v=487"></script>
+<script src="bestand.js?v=487"></script>
+<script src="person.js?v=487"></script>
+<script src="export.js?v=487"></script>
+<script src="stammbaum.js?v=487"></script>
+<script src="import.js?v=487"></script>
+<script src="komfort.js?v=487"></script>
+<script src="chronik.js?v=487"></script>
+<script src="pruefung.js?v=487"></script>
+<script src="partezettel_ki.js?v=487"></script>
 </body>
 </html>

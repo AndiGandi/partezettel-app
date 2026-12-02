@@ -2599,3 +2599,24 @@ body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
   .geldwert-kopf { color: #e6c86a; }
   .geldwert-fuss { color: #c9b780; }
 }
+
+/* v487: Konten */
+.konten-liste { display: grid; gap: 10px; margin-top: 8px; }
+.konto-karte { border: 1px solid var(--line, #d6d0c2); border-radius: 10px; padding: 10px 12px; background: var(--card, #fffdf7); }
+.konto-karte--eigen { opacity: .85; }
+.konto-karte--gesperrt { background: #f6eeee; }
+.konto-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.konto-rolle { font-size: .78em; padding: 2px 8px; border-radius: 999px; background: #e7efe9; color: #24583f; font-weight: 600; }
+.konto-rolle--leser { background: #e8eef6; color: #2b4f7a; }
+.konto-rolle--eigentuemer { background: #24583f; color: #fff; }
+.konto-rolle--keine, .konto-rolle--gesperrt { background: #f3e2e2; color: #8a2b2b; }
+.konto-info { font-size: .85em; color: #666; margin-top: 3px; word-break: break-all; }
+.konto-nie { color: #a05a00; font-weight: 600; }
+.konto-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.konto-knoepfe select, .konto-knoepfe input[type=text] { min-height: 40px; }
+.konto-pw-zeile { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.konto-pw-zeile input { flex: 1 1 200px; font-family: ui-monospace, Menlo, monospace; }
+.konto-extra:not(:empty) { margin-top: 8px; }
+.konto-zugang { margin-top: 8px; padding: 10px; border: 1px dashed #c9a227; border-radius: 8px; background: #fbf6e6; }
+.konto-zugang pre { white-space: pre-wrap; font-size: .85em; margin: 6px 0; user-select: all; -webkit-user-select: all; }
+.konto-anonym { margin-top: 4px; }
