@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 487
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 488
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 487
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 488
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -605,6 +605,12 @@ function gvStatus(g, heute) {
   if (g.woche_ab > heute) return { art: "geplant", text: `📅 geplant ab ${f(g.woche_ab)}`, rang: 1 };
   return { art: "erzaehlt", text: `✓ erzählt ${f(g.woche_ab)}–${f(bis)}`, rang: 3 };
 }
+function gvFrueherText(g) {   // v488: frühere Wochen (Paket 20, gezeigt_wochen)
+  const w = (Array.isArray(g.gezeigt_wochen) ? g.gezeigt_wochen : []).filter((x) => x && x !== g.woche_ab);
+  if (!w.length) return "";
+  const f = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+  return `schon erzählt ab ${w.map(f).join(", ")}`;
+}
 async function geschichtenVerwaltungLaden() {
   const ziel = document.getElementById("geschichten-liste");
   if (!ziel) return;
@@ -637,12 +643,13 @@ function gvRendern() {
       const link = gvQuellen.get(g.id)?.link;
       const pers = Array.isArray(g.personen) ? g.personen.length : 0;
       return `<li class="gv-eintrag gv--${art}" data-gid="${escapeHtml(g.id)}">
-        <div class="gv-kopf"><strong>${escapeHtml(g.titel)}</strong><span class="gv-status">${escapeHtml(s.text)}</span></div>
+        <div class="gv-kopf"><strong>${escapeHtml(g.titel)}</strong><span class="gv-status">${escapeHtml(s.text)}${gvFrueherText(g) ? ` · ${escapeHtml(gvFrueherText(g))}` : ""}</span></div>
         <div class="gv-info">${escapeHtml(geschichteHerkunft(g) || "ohne Herkunft")} · ${(g.text || "").length.toLocaleString("de-AT")} Zeichen${pers ? ` · 👤 ${pers}` : ""}${link ? ` · <a href="${escapeHtml(link)}" target="_blank" rel="noopener">🔗 ANNO</a>` : ""}</div>
         ${gvPruefHtml(g)}
         <div class="gv-knoepfe">
           <button type="button" class="btn btn--secondary" data-gv-vorlesen>🔊 Probehören</button>
           <button type="button" class="btn btn--secondary" data-gv-vorschau>👁 Vorschau</button>
+          <button type="button" class="btn btn--secondary" data-gv-info>ℹ️ Info</button>
           <label class="gv-woche">Woche ab <select data-gv-woche>${gvWochenOptionen(g.woche_ab)}</select></label>
           ${art === "vorrat" ? `<button type="button" class="btn btn--secondary" data-gv-hoch title="im Vorrat nach vorne">↑</button><button type="button" class="btn btn--secondary" data-gv-runter title="im Vorrat nach hinten">↓</button>` : ""}
           <button type="button" class="btn btn--secondary" data-gv-bearbeiten>✏️ Bearbeiten</button>
@@ -683,6 +690,49 @@ function gvVorschau(g) {
     <div class="gv-vorschau">${geschichteHtml(g, { offen: true })}</div>
     <div class="tour-knoepfe"><button type="button" class="btn btn--primary" data-gv-vorschau-zu>Schließen</button></div>`, { klasse: "komfort-fenster--heute" });
   f.querySelector("[data-gv-vorschau-zu]").addEventListener("click", () => { if (typeof vorlesenStopp === "function") vorlesenStopp(); komfortFensterZu(); });
+}
+// v488: ℹ️ Infoblatt – Quelle, Daten, Wochen und wer die Geschichte gesehen hat (nur Eigentümer)
+function gvZeit(iso, mitZeit = false) {
+  if (!iso) return "";
+  const d = new Date(String(iso).length <= 10 ? `${iso}T12:00:00Z` : iso);
+  if (isNaN(d)) return "";
+  return mitZeit && String(iso).length > 10 ? nutzungZeitpunkt(iso) : d.toLocaleDateString("de-AT", { day: "numeric", month: "numeric", year: "numeric", timeZone: String(iso).length <= 10 ? "UTC" : "Europe/Vienna" });
+}
+async function gvGesehenHtml(g) {
+  const [z, k] = await Promise.all([
+    sb.from("geschichte_gelesen").select("user_id, erstmals, zuletzt, anzahl, vorgelesen").eq("geschichte_id", g.id),
+    typeof sb.rpc === "function" ? sb.rpc("fs_konten_liste") : Promise.resolve({ data: [], error: null }),
+  ]).catch((e) => [{ error: e }, { data: [] }]);
+  if (z.error) return '<p class="capture-status">Wer die Geschichte gesehen hat, wird ab SQL Paket 20 erfasst.</p>';
+  const namen = new Map((k.error ? [] : k.data || []).map((x) => [x.user_id, x]));
+  const zeilen = (z.data || []).sort((a, b) => String(a.erstmals).localeCompare(String(b.erstmals)));
+  const gesehen = new Set(zeilen.map((x) => x.user_id));
+  const offen = [...namen.values()].filter((x) => x.rolle && x.rolle !== "eigentuemer" && x.aktiv !== false && !/^sicherung$/i.test(x.anzeigename || "") && !gesehen.has(x.user_id)).map((x) => x.anzeigename);
+  if (!zeilen.length) return `<p class="capture-status">Noch von niemandem gesehen.${offen.length ? ` (${offen.map(escapeHtml).join(", ")})` : ""}</p>`;
+  return `<table class="gv-gesehen"><tbody>${zeilen.map((x) => `<tr><td>${escapeHtml(namen.get(x.user_id)?.anzeigename || "unbekannt")}</td><td>${gvZeit(x.erstmals, true)}</td><td>${x.anzahl > 1 ? `${x.anzahl}× geöffnet` : ""}${x.vorgelesen ? `${x.anzahl > 1 ? " · " : ""}🔊 vorgelesen` : ""}</td></tr>`).join("")}</tbody></table>
+    ${offen.length ? `<p class="capture-status">Noch nicht gesehen: ${offen.map(escapeHtml).join(", ")}</p>` : ""}`;
+}
+async function gvInfo(g) {
+  const link = gvQuellen.get(g.id)?.link;
+  const s = gvStatus(g, wienIso());
+  const woerter = typeof glossarWoerter === "function" ? glossarWoerter(g).length : 0;
+  const geld = typeof geldwertListe === "function" ? geldwertListe(g).length : 0;
+  const pers = Array.isArray(g.personen) ? g.personen.length : 0;
+  const auf = g.erstellt_am || g.created_at, geaendert = g.geaendert_am || g.updated_at || g.aktualisiert_am;
+  const zeile = (k, v) => v ? `<tr><th>${k}</th><td>${v}</td></tr>` : "";
+  const f = komfortFenster(`<h3>ℹ️ ${escapeHtml(g.titel)}</h3>
+    <table class="gv-infoblatt"><tbody>
+      ${zeile("Quelle", `${escapeHtml([g.zeitung, g.erscheinungsort].filter(Boolean).join(", ") || "–")}${g.erscheinungsdatum ? `, ${gvZeit(g.erscheinungsdatum)}` : ""}${link ? ` · <a href="${escapeHtml(link)}" target="_blank" rel="noopener">ANNO ↗</a>` : ""}`)}
+      ${zeile("Aufgenommen", gvZeit(auf))}
+      ${zeile("Geändert", geaendert && geaendert !== auf ? gvZeit(geaendert) : "")}
+      ${zeile("Gezeigt", [escapeHtml(s.text), escapeHtml(gvFrueherText(g))].filter(Boolean).join("<br>"))}
+      ${zeile("Inhalt", `${(g.text || "").length.toLocaleString("de-AT")} Zeichen · 👤 ${pers} ${pers === 1 ? "Person" : "Personen"} · 📖 ${woerter} Glossar · 💰 ${geld ? `${geld} Zeilen` : "–"}`)}
+    </tbody></table>
+    <h4>👀 Gesehen</h4><div class="gv-gesehen-box"><p class="capture-status">Wird geladen …</p></div>
+    <div class="tour-knoepfe"><button type="button" class="btn btn--primary" data-gv-info-zu>Schließen</button></div>`, { klasse: "komfort-fenster--heute" });
+  f.querySelector("[data-gv-info-zu]").addEventListener("click", () => komfortFensterZu());
+  const box = f.querySelector(".gv-gesehen-box");
+  try { box.innerHTML = await gvGesehenHtml(g); } catch (e) { box.innerHTML = `<p class="capture-status">${escapeHtml(e.message || String(e))}</p>`; }
 }
 function gvWochenOptionen(aktuell) {
   const heute = wienIso(), mo = montagVon(heute);
@@ -817,6 +867,7 @@ document.getElementById("geschichten-liste")?.addEventListener("click", async (e
   const vl = e.target.closest("[data-gv-vorlesen]");
   if (vl) { if (typeof vorlesenUmschalten === "function") vorlesenUmschalten(`${g.titel}. ${geschichteHerkunft(g)}. ${g.text}`, vl); return; }
   if (e.target.closest("[data-gv-vorschau]")) { gvVorschau(g); return; }
+  if (e.target.closest("[data-gv-info]")) { void gvInfo(g); return; }   // v488
   const pb = e.target.closest("[data-gv-person]");
   if (pb) { if (typeof openPersonDetail === "function") openPersonDetail(pb.dataset.gvPerson); return; }
   if (e.target.closest("[data-gv-bearbeiten]")) { gvEditor(g); document.getElementById("geschichten-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }

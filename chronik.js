@@ -501,7 +501,8 @@ function chronikRendern(r, ziel) {
   const monatsNamen = ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   const maxMonat = Math.max(...r.sterbeMonate, 1);
   const html = [
-    r.geschichte ? karte("📰 Geschichte der Woche", geschichteHtml(r.geschichte, { offen: true, ohneTitel: true }), "chr-breit chr-geschichte") : "",   // v476
+    r.geschichte ? karte("📰 Geschichte der Woche", geschichteHtml(r.geschichte, { offen: true, ohneTitel: true }) + ARCHIV_KNOPF, "chr-breit chr-geschichte")
+      : karte("📰 Geschichten", `<p class="chr-leer">Diese Woche gibt es keine neue Geschichte.</p>${ARCHIV_KNOPF}`, "chr-breit chr-geschichte"),   // v476 / v488
     karte("📅 Heute vor … Jahren", `<p class="chr-sub">${chrEsc(r.heuteText)}</p>` + (() => { try { const t = tagesMonatTag(); return kirchenZeileHtml(kirchenjahrTag(t.jahr, t.monat, t.tag)) + mondZeileHtml(MOND.tag(t.jahr, t.monat, t.tag), MOND.ereignisse(t.jahr, t.monat, t.tag)) + namenstagZeileHtml(namenstagFuer(t.md)); } catch { return ""; } })() + (r.heute.length ? `<ul class="heute-liste tb-liste">${r.heute.map((x) => `<li><span class="tb-icon" aria-hidden="true">${x.art === "geheiratet" ? "💍" : x.art === "geboren" ? "🎂" : "🕯️"}</span><span><b>${x.jahr}</b> · vor ${new Date().getFullYear() - x.jahr} Jahren ${x.art === "geheiratet" ? `heirateten ${chrLink(x.p)} und ${chrLink(x.p2)}` : `${x.art === "geboren" ? "wurde" : "starb"} ${chrLink(x.p)}${x.art === "geboren" ? " geboren" : ""}`}</span></li>`).join("")}</ul>` : `<p class="chr-leer">Heute gibt es im Bestand keinen Geburts-, Todes- oder Hochzeitstag.</p>`), "chr-breit"),
     karte("🔢 Zahlen", `<div class="chr-zahlen">
       <div><b>${chrZahl(z.personen)}</b><span>Personen</span></div>
@@ -1280,8 +1281,11 @@ async function geschichtenLaden(neu = false) {
     try {
       if (typeof sb === "undefined" || !sb) return [];
       const spalten = "id, titel, text, zeitung, erscheinungsdatum, erscheinungsort, personen, woche_ab, reihenfolge";
-      let { data, error } = await sb.from("geschichten").select(`${spalten}, geldwert`).order("woche_ab", { ascending: true });
-      if (error && /geldwert/i.test(error.message)) ({ data, error } = await sb.from("geschichten").select(spalten).order("woche_ab", { ascending: true }));   // v486: Paket 18 noch nicht ausgeführt
+      const von = isoPlusTage(heute, -42), bis = isoPlusTage(heute, 42);   // v488: nur Umgebung der laufenden Woche, das Archiv lädt eigens
+      const holen = (sp) => sb.from("geschichten").select(sp).gte("woche_ab", von).lte("woche_ab", bis).order("woche_ab", { ascending: true });
+      let { data, error } = await holen(`${spalten}, geldwert`);
+      if (error && /geldwert/i.test(error.message)) ({ data, error } = await holen(spalten));   // v486: Paket 18 noch nicht ausgeführt
+      await geschichteGelesenAbgleichen();
       if (error) { debugLog?.(`ℹ️ Geschichten: ${error.message}`); geschichtenCache = []; }
       else geschichtenCache = data || [];
       geschichtenCacheTag = heute; geschichtenCacheStand = datenStand;
@@ -1455,8 +1459,34 @@ const GESCHICHTE_GELESEN_KEY = "fs-geschichte-gelesen";
 function geschichteGelesenListe() { try { return JSON.parse(localStorage.getItem(GESCHICHTE_GELESEN_KEY) || "[]"); } catch { return []; } }
 function geschichteIstGelesen(id) { return geschichteGelesenListe().includes(id); }
 function geschichteAlsGelesen(id) {
-  if (!id || geschichteIstGelesen(id)) return;
-  try { localStorage.setItem(GESCHICHTE_GELESEN_KEY, JSON.stringify([...geschichteGelesenListe(), id].slice(-30))); } catch {}
+  if (!id) return;
+  geschichteGesehenMelden(id);
+  if (geschichteIstGelesen(id)) return;
+  try { localStorage.setItem(GESCHICHTE_GELESEN_KEY, JSON.stringify([...geschichteGelesenListe(), id].slice(-60))); } catch {}
+}
+// v488: in Supabase vermerken (Paket 20), je Geschichte höchstens einmal pro Sitzung; Vorlesen extra
+const geschichteGemeldet = new Set();
+function geschichteGesehenMelden(id, vorgelesen = false) {
+  const schluessel = `${id}|${vorgelesen ? 1 : 0}`;
+  if (!id || geschichteGemeldet.has(schluessel) || typeof sb === "undefined" || !sb || typeof sb.rpc !== "function") return;
+  if (typeof offlineModus !== "undefined" && offlineModus) return;
+  geschichteGemeldet.add(schluessel);
+  try { sb.rpc("fs_geschichte_gesehen", { p_geschichte: String(id), p_vorgelesen: !!vorgelesen }).then(() => {}, () => {}); } catch {}
+}
+// v488: geräteübergreifend – was ich schon auf einem anderen Gerät gesehen habe, ist hier nicht mehr NEU
+let geschichteGelesenAbgeglichen = false;
+async function geschichteGelesenAbgleichen() {
+  if (geschichteGelesenAbgeglichen || typeof sb === "undefined" || !sb) return;
+  geschichteGelesenAbgeglichen = true;
+  try {
+    const ich = (await sb.auth.getSession())?.data?.session?.user?.id;   // Eigentümer darf alle Zeilen lesen – nur die eigenen zählen
+    if (!ich) return;
+    const { data, error } = await sb.from("geschichte_gelesen").select("geschichte_id").eq("user_id", ich).limit(500);
+    if (error || !data?.length) return;
+    const l = new Set(geschichteGelesenListe());
+    data.forEach((z) => l.add(String(z.geschichte_id)));
+    localStorage.setItem(GESCHICHTE_GELESEN_KEY, JSON.stringify([...l].slice(-60)));
+  } catch {}
 }
 function geschichteLaeuftJetzt(g) { const h = wienIso(); return !!g?.woche_ab && g.woche_ab <= h && h <= isoPlusTage(g.woche_ab, 6); }
 function geschichteBisText(g) {
@@ -1513,8 +1543,9 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-geschichte-vorlesen]");
   if (!b) return;
   const g = (geschichtenCache || []).find((x) => x.id === b.dataset.geschichteVorlesen)
+    || archivGeschichten.get(b.dataset.geschichteVorlesen)
     || (typeof gvListe !== "undefined" ? gvListe.find((x) => x.id === b.dataset.geschichteVorlesen) : null);   // v485: auch aus der Vorschau
-  if (g && !b.closest(".gv-vorschau")) geschichteAlsGelesen(g.id);
+  if (g && !b.closest(".gv-vorschau")) { geschichteAlsGelesen(g.id); if (!VL_LAEUFT_FUER(b)) geschichteGesehenMelden(g.id, true); }
   if (g && typeof vorlesenUmschalten === "function") vorlesenUmschalten(`${g.titel}. ${geschichteHerkunft(g)}. ${g.text}`, b);
 });
 
@@ -1670,3 +1701,65 @@ function allgSucheRendern(erg, ziel, eingabe) {
   feld.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(suchen, feld.value ? 220 : 0); });
   document.querySelectorAll(".chr-suche-chip").forEach((b) => b.addEventListener("click", () => { feld.value = b.dataset.q; feld.dispatchEvent(new Event("input", { bubbles: true })); }));
 })();
+
+
+// ===== v488: 📚 Archiv der bisher erzählten Geschichten (Paket 20) =====
+const ARCHIV_KNOPF = '<p class="geschichte-archiv-zeile"><button type="button" class="btn btn--secondary" data-geschichten-archiv>📚 Alle bisherigen Geschichten</button></p>';
+const archivGeschichten = new Map();   // id → vollständige Geschichte (Text erst beim Öffnen geladen)
+let archivListe = null;
+function VL_LAEUFT_FUER(knopf) { return /Pause|Weiter/.test(knopf?.textContent || ""); }   // Pause/Weiter-Klick ist kein neues Vorlesen
+function archivDatum(iso) { return iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" }) : ""; }
+async function archivListeLaden() {
+  const heute = wienIso();
+  const { data, error } = await sb.from("geschichten").select("id, titel, zeitung, erscheinungsdatum, woche_ab").lte("woche_ab", heute).order("woche_ab", { ascending: false }).limit(500);
+  if (error) throw error;
+  return (data || []).filter((g) => g.woche_ab && g.woche_ab <= heute);
+}
+function archivListeHtml(liste, filter = "") {
+  const f = filter.trim().toLowerCase();
+  const l = f ? liste.filter((g) => `${g.titel} ${g.zeitung || ""} ${(g.erscheinungsdatum || "").slice(0, 4)}`.toLowerCase().includes(f)) : liste;
+  if (!l.length) return `<p class="chr-leer">${liste.length ? "Nichts gefunden." : "Bisher wurde noch keine Geschichte erzählt."}</p>`;
+  return `<ul class="archiv-liste">${l.map((g) => {
+    const neu = !geschichteIstGelesen(g.id);
+    const jahr = (g.erscheinungsdatum || "").slice(0, 4);
+    return `<li><button type="button" class="archiv-eintrag" data-archiv-oeffnen="${chrEsc(g.id)}">
+      <span class="archiv-titel">${neu ? '<span class="archiv-punkt" title="noch nicht gesehen">●</span> ' : ""}${chrEsc(g.titel)}</span>
+      <span class="archiv-info">${geschichteLaeuftJetzt(g) ? "diese Woche" : `Woche ab ${archivDatum(g.woche_ab)}`}${g.zeitung || jahr ? ` · ${chrEsc([g.zeitung, jahr].filter(Boolean).join(" "))}` : ""}</span></button></li>`;
+  }).join("")}</ul>`;
+}
+async function archivZeigen() {
+  if (typeof komfortFenster !== "function") return;
+  const f = komfortFenster(`<h3 class="archiv-kopf">📚 Bisherige Geschichten</h3>
+    <input type="search" class="archiv-suche" placeholder="🔍 Titel, Zeitung oder Jahr" aria-label="Geschichten durchsuchen">
+    <div class="archiv-inhalt"><p class="capture-status">Wird geladen …</p></div>
+    <div class="tour-knoepfe"><button type="button" class="btn btn--primary" data-archiv-zu>Schließen</button></div>`, { klasse: "komfort-fenster--heute komfort-fenster--archiv" });
+  const inhalt = f.querySelector(".archiv-inhalt"), suche = f.querySelector(".archiv-suche");
+  f.querySelector("[data-archiv-zu]").addEventListener("click", () => { if (typeof vorlesenStopp === "function") vorlesenStopp(); komfortFensterZu(); });
+  try { archivListe = await archivListeLaden(); }
+  catch (e) { inhalt.innerHTML = `<p class="chr-leer">Das Archiv ist noch nicht verfügbar.</p>`; debugLog?.(`ℹ️ Archiv: ${e.message || e}`); return; }
+  const zeichne = () => { inhalt.innerHTML = archivListeHtml(archivListe, suche.value); };
+  zeichne();
+  suche.addEventListener("input", zeichne);
+  inhalt.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-archiv-zurueck]")) { if (typeof vorlesenStopp === "function") vorlesenStopp(); suche.hidden = false; zeichne(); return; }
+    const b = e.target.closest("[data-archiv-oeffnen]");
+    if (!b) return;
+    const id = b.dataset.archivOeffnen;
+    let g = archivGeschichten.get(id) || (geschichtenCache || []).find((x) => x.id === id && x.text);
+    if (!g) {
+      inhalt.innerHTML = '<p class="capture-status">Wird geladen …</p>';
+      let { data, error } = await sb.from("geschichten").select("*").eq("id", id).limit(1);
+      if (error || !data?.length) { inhalt.innerHTML = '<p class="chr-leer">Die Geschichte konnte nicht geladen werden.</p><p><button type="button" class="btn btn--secondary" data-archiv-zurueck>← Zur Liste</button></p>'; return; }
+      g = data[0];
+    }
+    archivGeschichten.set(id, g);
+    suche.hidden = true;
+    inhalt.innerHTML = `<p><button type="button" class="btn btn--ghost" data-archiv-zurueck>← Zur Liste</button></p>
+      ${geschichteHtml(g, { offen: true, ohneTitel: true })}`;
+    geschichteAlsGelesen(id);
+    inhalt.scrollTop = 0; f.scrollTop = 0;
+  });
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest?.("[data-geschichten-archiv]")) { e.preventDefault(); void archivZeigen(); }
+});
