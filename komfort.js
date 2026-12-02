@@ -640,7 +640,7 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 const APP_VERSION = 486;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
-  [486, ["💰 Geschichte der Woche: Kasten „Was war das wert?“ unter der Geschichte – ausgewählte Geldbeträge im Vergleich zu Taglöhnen und grob in heutigen Euro, damit man spürt, ob das viel oder wenig war"]],
+  [486, ["💰 Geschichte der Woche: Kasten „Was war das Geld wert?“ unter der Geschichte – was ein Gulden, Kreuzer, eine Krone oder ein Franken damals ungefähr in heutigen Euro wert war, mit einem Beispiel aus der Geschichte"]],
   [485, ["📰 Verwaltung › Geschichten: jede Geschichte mit 🔊 Probehören und 👁 Vorschau (so wie alle sie sehen), erkannte Mundart-Wörter mit Bedeutung, und verknüpfte Personen mit Ledigenname und Lebensdaten – samt Hinweis, ob der Name wörtlich im Text steht"]],
   [484, ["📖 Mundart-Glossar: In den Geschichten der Woche sind Mundart-Wörter und alte Begriffe gepunktet unterstrichen – antippen zeigt, was sie bedeuten (z. B. Leui = Lawine, Marend = Jause, Gulden)"]],
   [483, ["🛠 Verwaltung: Jeder Bereich lässt sich über seine Überschrift auf- und zuklappen, dazu „Alle auf“ / „Alle zu“. Die App merkt sich, was offen war; offene Meldungen und der Papierkorb zeigen ihre Anzahl gleich in der Überschrift"]],

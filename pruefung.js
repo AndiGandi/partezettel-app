@@ -672,7 +672,7 @@ function gvPruefHtml(g) {
   const geld = typeof geldwertListe === "function" ? geldwertListe(g) : [];
   const hatBetraege = /\b\d[\d.,]*\s*(Gulden|fl\.|Kreuzer|kr\.|Kronen|Franken|Schilling|S\b)/.test(text);
   return `<div class="gv-pruef">
-    ${geld.length ? `<p class="gv-leer">💰 Was war das wert? ${geld.length} ${geld.length === 1 ? "Betrag" : "Beträge"} erklärt</p>` : hatBetraege ? '<p class="gv-leer gv-p--warn">💰 Beträge im Text, aber noch nicht eingeordnet</p>' : ""}
+    ${geld.length ? `<p class="gv-leer">💰 Geldwert erklärt (${geld.length} ${geld.length === 1 ? "Zeile" : "Zeilen"})</p>` : hatBetraege ? '<p class="gv-leer gv-p--warn">💰 Beträge im Text, aber noch nicht eingeordnet</p>' : ""}
     ${personen.length ? `<ul class="gv-p-liste">${pz}</ul>` : '<p class="gv-leer">👤 keine Personen verknüpft</p>'}
     ${woerter.length ? `<details class="gv-mundart"><summary>📖 Mundart: ${woerter.length} ${woerter.length === 1 ? "Wort" : "Wörter"} erkannt</summary><ul>${woerter.map((w) => `<li><strong>${escapeHtml(w.wort)}</strong> – ${escapeHtml(w.bedeutung)}</li>`).join("")}</ul></details>` : '<p class="gv-leer">📖 keine Mundart-Wörter aus dem Glossar</p>'}
   </div>`;
@@ -697,7 +697,7 @@ function gvWochenOptionen(aktuell) {
   }
   return opts.join("");
 }
-function gvFehlerText(error) { return /geldwert/i.test(error?.message || "") ? "Für „Was war das wert?“ fehlt noch SQL Paket 18 in Supabase." : error?.message; }
+function gvFehlerText(error) { return /geldwert/i.test(error?.message || "") ? "Für „Was war das Geld wert?“ fehlt noch SQL Paket 18 in Supabase." : error?.message; }
 async function gvSpeichern(id, aenderung) {
   const { error } = await sb.from("geschichten").update(aenderung).eq("id", id);
   if (error) { gvMeldung(`Speichern fehlgeschlagen: ${gvFehlerText(error)}`, true); return false; }
@@ -733,7 +733,7 @@ function gvEditor(g = null) {
     </div>
     <label class="field"><span>Text (Leerzeile = neuer Absatz)</span><textarea id="gv-text" rows="12">${escapeHtml(g?.text || "")}</textarea></label>
     <label class="field"><span>Link zu ANNO (nur für dich sichtbar)</span><input type="url" id="gv-link" maxlength="1000" placeholder="https://anno.onb.ac.at/…" value="${escapeHtml(q.link || "")}"></label>
-    <label class="field"><span>💰 Was war das wert? (optional, höchstens 4 Zeilen: <code>Betrag | Vergleich aus dem Alltag | heute</code>)</span><textarea id="gv-geldwert" rows="3" placeholder="485 Gulden (1892) | rund 385 Taglöhne eines Arbeiters – mehr als ein Jahreslohn | 45.000 €">${escapeHtml(g ? geldwertAlsText(g) : "")}</textarea></label>
+    <label class="field"><span>💰 Was war das Geld wert? (optional, höchstens 4 Zeilen: <code>Währung oder Betrag | ≈ heute | Erklärung</code>)</span><textarea id="gv-geldwert" rows="3" placeholder="1 Gulden (1892) | 14 € | 1 Gulden = 100 Kreuzer, 1 Kreuzer ≈ 14 Cent">${escapeHtml(g ? geldwertAlsText(g) : "")}</textarea></label>
     <div class="field"><span>Personen aus dem Bestand</span><ul id="gv-personen" class="gv-personen"></ul><div id="gv-person-suche"></div></div>
     <div class="gv-knoepfe"><button type="button" class="btn btn--primary" id="gv-speichern">Speichern</button><button type="button" class="btn btn--secondary" id="gv-abbrechen">Abbrechen</button></div>
   </div>`;
@@ -797,7 +797,7 @@ async function gvPaketLaden(datei) {
       if (x.quelle_link) await sb.from("geschichten_quelle").upsert({ geschichte_id: data.id, link: String(x.quelle_link).slice(0, 1000) }, { onConflict: "geschichte_id" });
       neu++;
     }
-    gvMeldung(`${neu} Geschichte${neu === 1 ? "" : "n"} in den Vorrat übernommen${doppelt ? ` · ${doppelt} schon vorhanden` : ""}${ohnePerson ? ` · ${ohnePerson} Personenverweis(e) nicht im Bestand` : ""}${ohneGeldwert ? " · „Was war das wert?“ nicht übernommen – zuerst SQL Paket 18 ausführen" : ""}.`, ohneGeldwert);
+    gvMeldung(`${neu} Geschichte${neu === 1 ? "" : "n"} in den Vorrat übernommen${doppelt ? ` · ${doppelt} schon vorhanden` : ""}${ohnePerson ? ` · ${ohnePerson} Personenverweis(e) nicht im Bestand` : ""}${ohneGeldwert ? " · „Was war das Geld wert?“ nicht übernommen – zuerst SQL Paket 18 ausführen" : ""}.`, ohneGeldwert);
     await geschichtenVerwaltungLaden();
   } catch (e) { gvMeldung(`Paket konnte nicht gelesen werden: ${e.message || e}`, true); }
 }

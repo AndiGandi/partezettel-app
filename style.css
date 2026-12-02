@@ -2592,11 +2592,10 @@ body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
 .geldwert-kopf { margin: 0 0 4px; font-weight: 700; color: #6b5310; }
 .geldwert ul { margin: 0; padding-left: 1.1rem; }
 .geldwert li { margin: 3px 0; line-height: 1.4; }
-.geldwert-heute { white-space: nowrap; color: #6b5310; font-size: .92em; }
-.geldwert-heute::before { content: "· "; }
+.geldwert-erkl { color: inherit; }
 .geldwert-fuss { margin: 6px 0 0; font-size: .8em; color: #7a6a3a; }
 @media (prefers-color-scheme: dark) {
   .geldwert { background: #2e2814; border-left-color: #b8921f; }
-  .geldwert-kopf, .geldwert-heute { color: #e6c86a; }
+  .geldwert-kopf { color: #e6c86a; }
   .geldwert-fuss { color: #c9b780; }
 }
