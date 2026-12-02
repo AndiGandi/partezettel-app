@@ -1509,7 +1509,7 @@ function geldwertHtml(g) {
   if (!l.length) return "";
   return `<aside class="geldwert" aria-label="Was war das Geld wert?">
     <p class="geldwert-kopf">💰 Was war das Geld wert?</p>
-    <ul>${l.map((x) => `<li><strong>${chrEsc(x.betrag)}${x.heute ? ` ≈ ${chrEsc(x.heute)}` : ""}</strong>${x.vergleich ? `<span class="geldwert-erkl"> – ${chrEsc(x.vergleich)}</span>` : ""}</li>`).join("")}</ul>
+    <ul>${l.map((x) => `<li><strong>${chrEsc(x.betrag)}${x.heute ? ` ≈ ${chrEsc(x.heute)}` : ""}</strong>${x.vergleich ? `<span class="geldwert-erkl">${chrEsc(x.vergleich)}</span>` : ""}</li>`).join("")}</ul>
     <p class="geldwert-fuss">Grob gerundet nach Kaufkraft: was man damals für das Geld kaufen konnte. Die Löhne waren aber viel niedriger als heute – für einen Arbeiter war das Geld also noch mehr wert, als der Euro-Betrag vermuten lässt.</p>
   </aside>`;
 }

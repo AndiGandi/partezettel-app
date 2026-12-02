@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 488
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 489
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -637,9 +637,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 488;   // bei jeder Version mit hochzählen
+const APP_VERSION = 489;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [489, ["💰 „Was war das Geld wert?“: Beträge sind jetzt auch bei dunkler Geräte-Einstellung lesbar – je Zeile der Wert damals ≈ heute in Euro, darunter das Beispiel"]],
   [488, ["📚 Chronik: „Alle bisherigen Geschichten“ – jede schon erzählte Geschichte jederzeit nachlesen und vorlesen lassen, mit Suche; noch nicht Gesehenes ist markiert", "Was du auf einem Gerät gesehen hast, ist auf deinen anderen Geräten nicht mehr NEU"]],
   [487, ["👥 Verwaltung › Konten: alle Konten mit letzter Aktivität, Rolle Leser/Bearbeiter umstellen, sperren, neues Passwort vergeben und neue Konten direkt in der App anlegen – mit fertigem Text zum Weiterschicken"]],
   [486, ["💰 Geschichte der Woche: Kasten „Was war das Geld wert?“ unter der Geschichte – was ein Gulden, Kreuzer, eine Krone oder ein Franken damals ungefähr in heutigen Euro wert war, mit einem Beispiel aus der Geschichte"]],
