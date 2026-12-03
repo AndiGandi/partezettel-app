@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 489
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 490
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -129,6 +129,8 @@ function vorlesenStopp() {
   vorlesenAktiv = false; VL.pausiert = false; VL.teile = []; VL.i = 0;
   const b = vorlesenKnopf || document.getElementById("pv-vorlesen"); if (b) b.textContent = "🔊 Vorlesen";
   VL.stopKnopf?.remove(); VL.stopKnopf = null;
+  VL.leiste?.remove(); VL.leiste = null;
+  vlWachFrei();
   vorlesenKnopf = null;
 }
 function vorlesenAbschnitte(text, max = 300) {
@@ -146,6 +148,8 @@ function vorlesenSprechen() {
   if (!synth || !vorlesenAktiv || VL.pausiert) return;
   if (VL.i >= VL.teile.length) { vorlesenStopp(); return; }
   const gen = VL.gen;
+  VL.abschnittStart = Date.now();
+  vlLeisteZeichnen();
   const u = new SpeechSynthesisUtterance(VL.teile[VL.i]);
   if (VL.stimme) u.voice = VL.stimme;
   u.lang = VL.stimme?.lang || "de-DE"; u.rate = 0.92;
@@ -159,12 +163,15 @@ function vorlesenPause() {
   VL.pausiert = true; VL.gen++;
   try { window.speechSynthesis?.cancel(); } catch {}   // Safari-sicher: abbrechen und beim Weiterlesen den Abschnitt neu beginnen
   vorlesenKnopfText();
+  vlLeisteZeichnen();
+  vlWachFrei();
 }
 function vorlesenWeiter() {
   if (!vorlesenAktiv || !VL.pausiert) return;
   VL.pausiert = false; VL.gen++;
   vorlesenKnopfText();
   try { window.speechSynthesis?.cancel(); } catch {}
+  vlWachHalten();
   vorlesenSprechen();
 }
 function vorlesenText() {
@@ -266,11 +273,79 @@ function vorlesenUmschalten(text = null, knopf = null) {   // v476: auch für be
     st.addEventListener("click", (e) => { e.stopPropagation(); vorlesenStopp(); });
     vorlesenKnopf.insertAdjacentElement("afterend", st);
     VL.stopKnopf = st;
+    VL.leiste = vlLeisteBauen();
+    st.insertAdjacentElement("afterend", VL.leiste);
   }
   synth.cancel();
+  vlWachHalten();
   vorlesenSprechen();
 }
 document.getElementById("pv-close")?.addEventListener("click", vorlesenStopp);
+
+// v490: Fortschrittsleiste wie bei Hörbuch-Apps – Zeit gespielt / gesamt, Antippen oder Ziehen springt, ⏪ / ⏩ je 30 Sekunden.
+// Die Dauer wird aus der Textlänge geschätzt (Sprachausgabe liefert keine Zeiten).
+const VL_ZEICHEN_PRO_SEK = 14.5;
+function vlDauer(i) { return (VL.teile[i] || "").length / VL_ZEICHEN_PRO_SEK; }
+function vlGesamt() { let t = 0; for (let i = 0; i < VL.teile.length; i++) t += vlDauer(i); return t; }
+function vlBis(i) { let t = 0; for (let k = 0; k < i && k < VL.teile.length; k++) t += vlDauer(k); return t; }
+function vlJetzt() {
+  let t = vlBis(VL.i);
+  if (!VL.pausiert && VL.abschnittStart) t += Math.min(vlDauer(VL.i), (Date.now() - VL.abschnittStart) / 1000);
+  return t;
+}
+function vlZeit(sek) { sek = Math.max(0, Math.round(sek)); const m = Math.floor(sek / 60), s = sek % 60; return `${m}:${String(s).padStart(2, "0")}`; }
+function vlLeisteBauen() {
+  const d = document.createElement("div");
+  d.className = "vorlesen-leiste";
+  d.innerHTML = `<button type="button" class="vl-sprung" data-vl-sprung="-30" aria-label="30 Sekunden zurück">⏪ 30</button>
+    <div class="vl-balken" role="slider" tabindex="0" aria-label="Position"><div class="vl-gefuellt"></div><div class="vl-punkt"></div></div>
+    <button type="button" class="vl-sprung" data-vl-sprung="30" aria-label="30 Sekunden vor">30 ⏩</button>
+    <div class="vl-zeiten"><span class="vl-ist">0:00</span><span class="vl-rest">-0:00</span></div>`;
+  d.addEventListener("click", (e) => e.stopPropagation());
+  d.querySelectorAll("[data-vl-sprung]").forEach((b) => b.addEventListener("click", () => vlSpringeZu(vlJetzt() + Number(b.dataset.vlSprung))));
+  const balken = d.querySelector(".vl-balken");
+  const ausPunkt = (x) => { const r = balken.getBoundingClientRect(); return Math.min(1, Math.max(0, (x - r.left) / (r.width || 1))); };
+  let ziehen = false;
+  balken.addEventListener("pointerdown", (e) => { ziehen = true; try { balken.setPointerCapture(e.pointerId); } catch {} vlLeisteZeichnen(ausPunkt(e.clientX)); });
+  balken.addEventListener("pointermove", (e) => { if (ziehen) vlLeisteZeichnen(ausPunkt(e.clientX)); });
+  balken.addEventListener("pointerup", (e) => { if (!ziehen) return; ziehen = false; vlSpringeZu(ausPunkt(e.clientX) * vlGesamt()); });
+  balken.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); vlSpringeZu(vlJetzt() + (e.key === "ArrowLeft" ? -30 : 30)); } });
+  clearInterval(VL.uhr); VL.uhr = setInterval(() => { if (!vorlesenAktiv) { clearInterval(VL.uhr); return; } if (!VL.pausiert) vlLeisteZeichnen(); }, 500);
+  return d;
+}
+function vlLeisteZeichnen(anteilVorschau = null) {
+  const d = VL.leiste;
+  if (!d) return;
+  const ges = vlGesamt() || 1, ist = anteilVorschau == null ? vlJetzt() : anteilVorschau * ges;
+  const anteil = Math.min(1, ist / ges);
+  d.querySelector(".vl-gefuellt").style.width = `${(anteil * 100).toFixed(1)}%`;
+  d.querySelector(".vl-punkt").style.left = `${(anteil * 100).toFixed(1)}%`;
+  d.querySelector(".vl-ist").textContent = vlZeit(ist);
+  d.querySelector(".vl-rest").textContent = `-${vlZeit(ges - ist)}`;
+  d.querySelector(".vl-balken").setAttribute("aria-valuenow", String(Math.round(anteil * 100)));
+}
+function vlSpringeZu(sek) {
+  if (!vorlesenAktiv || !VL.teile.length) return;
+  let t = 0, i = 0;
+  sek = Math.max(0, sek);
+  while (i < VL.teile.length - 1 && t + vlDauer(i) <= sek) { t += vlDauer(i); i++; }
+  VL.i = i; VL.gen++;
+  try { window.speechSynthesis?.cancel(); } catch {}
+  VL.abschnittStart = Date.now();
+  if (VL.pausiert) { VL.abschnittStart = 0; vlLeisteZeichnen(); return; }   // pausiert: nur Position setzen
+  vorlesenSprechen();
+}
+// v490: Bildschirm wach halten, solange vorgelesen wird (Screen Wake Lock; iPhone/iPad ab iOS 18.4 auch als Home-Bildschirm-App).
+// Sperrt man das Gerät trotzdem, hält Safari die Sprachausgabe an – dann pausieren wir sauber und es geht später an derselben Stelle weiter.
+async function vlWachHalten() {
+  try { if (navigator.wakeLock && !VL.wach) { VL.wach = await navigator.wakeLock.request("screen"); VL.wach.addEventListener?.("release", () => { VL.wach = null; }); } } catch { VL.wach = null; }
+}
+function vlWachFrei() { try { VL.wach?.release(); } catch {} VL.wach = null; }
+document.addEventListener("visibilitychange", () => {
+  if (!vorlesenAktiv) return;
+  if (document.hidden) { if (!VL.pausiert) { vorlesenPause(); VL.autoPause = true; } }
+  else if (VL.autoPause) { VL.autoPause = false; vorlesenKnopfText(); if (typeof zeigeToast === "function") zeigeToast("Vorlesen angehalten – mit ▶︎ Weiter geht's an derselben Stelle weiter."); }
+});
 
 // ---------- Allgemeines Fenster (Einführung, Heute vor …) ----------
 function komfortFenster(inhaltHtml, { klasse = "" } = {}) {
@@ -637,9 +712,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 489;   // bei jeder Version mit hochzählen
+const APP_VERSION = 490;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [490, ["🔊 Vorlesen mit Fortschrittsleiste wie bei Hörbüchern: Zeit gespielt und Restzeit, antippen oder ziehen zum Springen, ⏪ 30 / 30 ⏩", "Während des Vorlesens bleibt der Bildschirm an; beim Sperren hält es an und geht danach an derselben Stelle weiter", "Verwaltung › Geschichten: Liste zugeklappt – nur Woche und Titel, antippen zeigt alles"]],
   [489, ["💰 „Was war das Geld wert?“: Beträge sind jetzt auch bei dunkler Geräte-Einstellung lesbar – je Zeile der Wert damals ≈ heute in Euro, darunter das Beispiel"]],
   [488, ["📚 Chronik: „Alle bisherigen Geschichten“ – jede schon erzählte Geschichte jederzeit nachlesen und vorlesen lassen, mit Suche; noch nicht Gesehenes ist markiert", "Was du auf einem Gerät gesehen hast, ist auf deinen anderen Geräten nicht mehr NEU"]],
   [487, ["👥 Verwaltung › Konten: alle Konten mit letzter Aktivität, Rolle Leser/Bearbeiter umstellen, sperren, neues Passwort vergeben und neue Konten direkt in der App anlegen – mit fertigem Text zum Weiterschicken"]],

@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 489
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 490
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 489
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 490
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -628,6 +628,15 @@ async function geschichtenVerwaltungLaden() {
   geschichtenCache = null;   // Anzeige im Tagesblatt/Chronik beim nächsten Mal neu laden
   gvRendern();
 }
+// v490: Liste zugeklappt – nur Woche und Titel; aufgeklappte bleiben nach dem Speichern offen
+const gvOffen = new Set();
+document.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (!d?.classList?.contains("gv-auf")) return;
+  const id = d.closest("[data-gid]")?.dataset.gid;
+  if (!id) return;
+  if (d.open) gvOffen.add(id); else { gvOffen.delete(id); if (typeof vorlesenKnopf !== "undefined" && vorlesenKnopf && d.contains(vorlesenKnopf)) vorlesenStopp(); }
+}, true);
 function gvRendern() {
   const ziel = document.getElementById("geschichten-liste");
   if (!ziel) return;
@@ -642,7 +651,9 @@ function gvRendern() {
     return `<h4>${titel} (${l.length})</h4><ul class="gv-liste">${l.map(({ g, s }) => {
       const link = gvQuellen.get(g.id)?.link;
       const pers = Array.isArray(g.personen) ? g.personen.length : 0;
-      return `<li class="gv-eintrag gv--${art}" data-gid="${escapeHtml(g.id)}">
+      const datum = g.woche_ab ? `ab ${new Date(`${g.woche_ab}T12:00:00Z`).toLocaleDateString("de-AT", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" })}` : "Vorrat";
+      return `<li class="gv-eintrag gv--${art}" data-gid="${escapeHtml(g.id)}"><details class="gv-auf"${gvOffen.has(g.id) ? " open" : ""}>
+        <summary class="gv-zeile-kurz"><span class="gv-sum-datum">${datum}</span><span class="gv-sum-titel">${escapeHtml(g.titel)}</span></summary>
         <div class="gv-kopf"><strong>${escapeHtml(g.titel)}</strong><span class="gv-status">${escapeHtml(s.text)}${gvFrueherText(g) ? ` · ${escapeHtml(gvFrueherText(g))}` : ""}</span></div>
         <div class="gv-info">${escapeHtml(geschichteHerkunft(g) || "ohne Herkunft")} · ${(g.text || "").length.toLocaleString("de-AT")} Zeichen${pers ? ` · 👤 ${pers}` : ""}${link ? ` · <a href="${escapeHtml(link)}" target="_blank" rel="noopener">🔗 ANNO</a>` : ""}</div>
         ${gvPruefHtml(g)}
@@ -654,7 +665,7 @@ function gvRendern() {
           ${art === "vorrat" ? `<button type="button" class="btn btn--secondary" data-gv-hoch title="im Vorrat nach vorne">↑</button><button type="button" class="btn btn--secondary" data-gv-runter title="im Vorrat nach hinten">↓</button>` : ""}
           <button type="button" class="btn btn--secondary" data-gv-bearbeiten>✏️ Bearbeiten</button>
           <button type="button" class="btn btn--secondary" data-gv-loeschen>🗑️</button>
-        </div></li>`; }).join("")}</ul>`;
+        </div></details></li>`; }).join("")}</ul>`;
   }).join("");
 }
 // v485: Personen mit Lebensdaten und Ledigenname, damit Gleichnamige unterscheidbar sind
