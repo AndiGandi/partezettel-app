@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 490
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 491
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -712,9 +712,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 490;   // bei jeder Version mit hochzählen
+const APP_VERSION = 491;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [491, ["📰 Unter der Geschichte der Woche: die Geschichte der letzten Woche zum Nachlesen und – noch verschlossen 🔒 – der Titel der nächsten Woche"]],
   [490, ["🔊 Vorlesen mit Fortschrittsleiste wie bei Hörbüchern: Zeit gespielt und Restzeit, antippen oder ziehen zum Springen, ⏪ 30 / 30 ⏩", "Während des Vorlesens bleibt der Bildschirm an; beim Sperren hält es an und geht danach an derselben Stelle weiter", "Verwaltung › Geschichten: Liste zugeklappt – nur Woche und Titel, antippen zeigt alles"]],
   [489, ["💰 „Was war das Geld wert?“: Beträge sind jetzt auch bei dunkler Geräte-Einstellung lesbar – je Zeile der Wert damals ≈ heute in Euro, darunter das Beispiel"]],
   [488, ["📚 Chronik: „Alle bisherigen Geschichten“ – jede schon erzählte Geschichte jederzeit nachlesen und vorlesen lassen, mit Suche; noch nicht Gesehenes ist markiert", "Was du auf einem Gerät gesehen hast, ist auf deinen anderen Geräten nicht mehr NEU"]],

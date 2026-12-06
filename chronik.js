@@ -501,8 +501,8 @@ function chronikRendern(r, ziel) {
   const monatsNamen = ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   const maxMonat = Math.max(...r.sterbeMonate, 1);
   const html = [
-    r.geschichte ? karte("📰 Geschichte der Woche", geschichteHtml(r.geschichte, { offen: true, ohneTitel: true }) + ARCHIV_KNOPF, "chr-breit chr-geschichte")
-      : karte("📰 Geschichten", `<p class="chr-leer">Diese Woche gibt es keine neue Geschichte.</p>${ARCHIV_KNOPF}`, "chr-breit chr-geschichte"),   // v476 / v488
+    r.geschichte ? karte("📰 Geschichte der Woche", geschichteHtml(r.geschichte, { offen: true, ohneTitel: true }) + geschichteWochenLeisteHtml() + ARCHIV_KNOPF, "chr-breit chr-geschichte")
+      : karte("📰 Geschichten", `<p class="chr-leer">Diese Woche gibt es keine neue Geschichte.</p>${geschichteWochenLeisteHtml()}${ARCHIV_KNOPF}`, "chr-breit chr-geschichte"),   // v476 / v488 / v491
     karte("📅 Heute vor … Jahren", `<p class="chr-sub">${chrEsc(r.heuteText)}</p>` + (() => { try { const t = tagesMonatTag(); return kirchenZeileHtml(kirchenjahrTag(t.jahr, t.monat, t.tag)) + mondZeileHtml(MOND.tag(t.jahr, t.monat, t.tag), MOND.ereignisse(t.jahr, t.monat, t.tag)) + namenstagZeileHtml(namenstagFuer(t.md)); } catch { return ""; } })() + (r.heute.length ? `<ul class="heute-liste tb-liste">${r.heute.map((x) => `<li><span class="tb-icon" aria-hidden="true">${x.art === "geheiratet" ? "💍" : x.art === "geboren" ? "🎂" : "🕯️"}</span><span><b>${x.jahr}</b> · vor ${new Date().getFullYear() - x.jahr} Jahren ${x.art === "geheiratet" ? `heirateten ${chrLink(x.p)} und ${chrLink(x.p2)}` : `${x.art === "geboren" ? "wurde" : "starb"} ${chrLink(x.p)}${x.art === "geboren" ? " geboren" : ""}`}</span></li>`).join("")}</ul>` : `<p class="chr-leer">Heute gibt es im Bestand keinen Geburts-, Todes- oder Hochzeitstag.</p>`), "chr-breit"),
     karte("🔢 Zahlen", `<div class="chr-zahlen">
       <div><b>${chrZahl(z.personen)}</b><span>Personen</span></div>
@@ -1286,6 +1286,8 @@ async function geschichtenLaden(neu = false) {
       let { data, error } = await holen(`${spalten}, geldwert`);
       if (error && /geldwert/i.test(error.message)) ({ data, error } = await holen(spalten));   // v486: Paket 18 noch nicht ausgeführt
       await geschichteGelesenAbgleichen();
+      geschichteDemnaechst = null;   // v491: Titel der nächsten Woche (Text bleibt gesperrt, Paket 21)
+      try { if (typeof sb.rpc === "function") { const d = await sb.rpc("fs_geschichte_demnaechst"); if (!d.error && d.data?.length) geschichteDemnaechst = d.data[0]; } } catch {}
       if (error) { debugLog?.(`ℹ️ Geschichten: ${error.message}`); geschichtenCache = []; }
       else geschichtenCache = data || [];
       geschichtenCacheTag = heute; geschichtenCacheStand = datenStand;
@@ -1296,6 +1298,25 @@ async function geschichtenLaden(neu = false) {
   return geschichtenLaeuft;
 }
 let geschichtenCacheStand = -1;
+let geschichteDemnaechst = null;
+// v491: Wochenleiste unter der Geschichte der Woche – letzte Woche zum Nachlesen, nächste Woche nur als Titel (macht neugierig)
+function geschichteLetzteWoche(iso = wienIso()) {
+  const jetzt = geschichteFuerTag(iso);
+  const grenze = jetzt?.woche_ab || iso;
+  return (geschichtenCache || []).filter((g) => g.woche_ab && g.woche_ab < grenze).sort((a, b) => b.woche_ab.localeCompare(a.woche_ab))[0] || null;
+}
+function geschichteWochenLeisteHtml() {
+  const vorher = geschichteLetzteWoche(), naechste = geschichteDemnaechst;
+  if (!vorher && !naechste) return "";
+  const tag = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-AT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  return `<div class="geschichte-wochen">
+    ${vorher ? `<button type="button" class="gw-zeile gw-vorher" data-geschichten-archiv data-archiv-id="${chrEsc(vorher.id)}">
+      <span class="gw-art">✓ Letzte Woche</span><span class="gw-titel">${chrEsc(vorher.titel)}</span><span class="gw-aktion">Nachlesen ›</span></button>` : ""}
+    ${naechste ? `<div class="gw-zeile gw-naechste" title="Ab ${chrEsc(tag(naechste.woche_ab))} zu lesen">
+      <span class="gw-art">🔒 Nächste Woche</span><span class="gw-titel">${chrEsc(naechste.titel)}</span>
+      <span class="gw-aktion">ab ${chrEsc(tag(naechste.woche_ab))}${naechste.zeitung || naechste.jahr ? ` · ${chrEsc([naechste.zeitung, naechste.jahr].filter(Boolean).join(" "))}` : ""}</span></div>` : ""}
+  </div>`;
+}
 function geschichteFuerTag(iso = wienIso()) {
   return (geschichtenCache || []).find((g) => g.woche_ab && g.woche_ab <= iso && iso < isoPlusTage(g.woche_ab, 7)) || null;
 }
@@ -1727,7 +1748,7 @@ function archivListeHtml(liste, filter = "") {
       <span class="archiv-info">${geschichteLaeuftJetzt(g) ? "diese Woche" : `Woche ab ${archivDatum(g.woche_ab)}`}${g.zeitung || jahr ? ` · ${chrEsc([g.zeitung, jahr].filter(Boolean).join(" "))}` : ""}</span></button></li>`;
   }).join("")}</ul>`;
 }
-async function archivZeigen() {
+async function archivZeigen(direktId = null) {
   if (typeof komfortFenster !== "function") return;
   const f = komfortFenster(`<h3 class="archiv-kopf">📚 Bisherige Geschichten</h3>
     <input type="search" class="archiv-suche" placeholder="🔍 Titel, Zeitung oder Jahr" aria-label="Geschichten durchsuchen">
@@ -1737,7 +1758,13 @@ async function archivZeigen() {
   f.querySelector("[data-archiv-zu]").addEventListener("click", () => { if (typeof vorlesenStopp === "function") vorlesenStopp(); komfortFensterZu(); });
   try { archivListe = await archivListeLaden(); }
   catch (e) { inhalt.innerHTML = `<p class="chr-leer">Das Archiv ist noch nicht verfügbar.</p>`; debugLog?.(`ℹ️ Archiv: ${e.message || e}`); return; }
-  const zeichne = () => { inhalt.innerHTML = archivListeHtml(archivListe, suche.value); };
+  const demnaechst = () => {
+    const n = geschichteDemnaechst;
+    if (!n || suche.value.trim()) return "";
+    const tag = new Date(`${n.woche_ab}T12:00:00Z`).toLocaleDateString("de-AT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+    return `<div class="archiv-demnaechst">🔒 <strong>Demnächst:</strong> ${chrEsc(n.titel)} <span class="archiv-info">ab ${chrEsc(tag)}</span></div>`;
+  };
+  const zeichne = () => { inhalt.innerHTML = demnaechst() + archivListeHtml(archivListe, suche.value); };
   zeichne();
   suche.addEventListener("input", zeichne);
   inhalt.addEventListener("click", async (e) => {
@@ -1759,7 +1786,9 @@ async function archivZeigen() {
     geschichteAlsGelesen(id);
     inhalt.scrollTop = 0; f.scrollTop = 0;
   });
+  if (direktId) inhalt.querySelector(`[data-archiv-oeffnen="${CSS.escape(direktId)}"]`)?.click();   // v491: „Nachlesen ›“
 }
 document.addEventListener("click", (e) => {
-  if (e.target.closest?.("[data-geschichten-archiv]")) { e.preventDefault(); void archivZeigen(); }
+  const a = e.target.closest?.("[data-geschichten-archiv]");
+  if (a) { e.preventDefault(); void archivZeigen(a.dataset.archivId || null); }
 });

@@ -2651,3 +2651,16 @@ body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
 .gv-sum-titel { font-weight: 600; }
 .gv-auf[open] > summary .gv-sum-titel { display: none; }
 .gv-auf[open] > summary { padding-bottom: 0; }
+
+/* v491: Wochenleiste – letzte Woche / nächste Woche */
+.geschichte-wochen { display: grid; gap: 6px; margin: 12px 0 4px; }
+.gw-zeile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: baseline; text-align: left; width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; border: 1px solid #e4dfd2; background: #fffdf7; font: inherit; color: inherit; }
+.gw-vorher { cursor: pointer; }
+.gw-vorher:hover, .gw-vorher:focus-visible { border-color: #24583f; }
+.gw-art { grid-row: 1 / span 2; font-size: .8em; font-weight: 600; color: #24583f; white-space: nowrap; }
+.gw-titel { font-weight: 600; }
+.gw-aktion { font-size: .82em; color: #666; }
+.gw-vorher .gw-aktion { color: #24583f; }
+.gw-naechste { background: repeating-linear-gradient(135deg, #f7f3ea, #f7f3ea 8px, #f1ebde 8px, #f1ebde 16px); }
+.gw-naechste .gw-art { color: #8a6d1f; }
+.archiv-demnaechst { padding: 8px 12px; margin-bottom: 8px; border-radius: 10px; border: 1px dashed #c9a227; background: #fbf6e6; }
