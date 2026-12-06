@@ -2664,3 +2664,8 @@ body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
 .gw-naechste { background: repeating-linear-gradient(135deg, #f7f3ea, #f7f3ea 8px, #f1ebde 8px, #f1ebde 16px); }
 .gw-naechste .gw-art { color: #8a6d1f; }
 .archiv-demnaechst { padding: 8px 12px; margin-bottom: 8px; border-radius: 10px; border: 1px dashed #c9a227; background: #fbf6e6; }
+/* v492: Geldbeträge im Text – antippen zeigt den heutigen Wert */
+.geld-wort { text-decoration-color: #c9a227; }
+.geld-wort:hover, .geld-wort:focus { background: #fbf1cf; }
+.geld-blase { background: #5a4510; }
+.geld-blase strong { color: #ffe9a8; }

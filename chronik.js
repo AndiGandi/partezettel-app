@@ -1336,6 +1336,7 @@ function geschichteTextHtml(g) {
     const i = html.indexOf(n);
     if (i >= 0) html = `${html.slice(0, i)}<button type="button" class="chr-link geschichte-person" data-pid="${chrEsc(x.id)}">${n}</button>${html.slice(i + n.length)}`;
   }
+  html = geldMarkieren(html, g);                    // v492: Geldbeträge antippbar (heutiger Wert)
   html = glossarMarkieren(html, g.titel || "");   // v484: Mundart-Wörter antippbar
   return html.split(/\n\s*\n/).map((a) => `<p>${a.replace(/\n/g, "<br>")}</p>`).join("");
 }
@@ -1415,6 +1416,58 @@ const GLOSSAR = [
   { w: ["Tobel"], b: "enge, tief eingeschnittene Schlucht" },
   { w: ["Mesner"], b: "Kirchendiener: läutet die Glocken und betreut die Kirche" },
   { w: ["Stukkateur"], b: "Handwerker für Stuckarbeiten an Decken und Wänden" },
+  // v492: Begriffe aus den Geschichten Advent/Nikolaus, Feldpost 1914, Tracht, Seelsorge 1875
+  { w: ["Guldi"], b: "Gulden (Mundart)" },
+  { w: ["Rorate", "Rorateamt", "Rorateämter"], b: "Frühmesse im Advent, benannt nach dem Hymnus „Rorate, coeli“ („Tauet, Himmel“)" },
+  { w: ["Kathrinensömmerlein"], b: "Altweibersommer, milde Tage um Katharina (25. November)" },
+  { w: ["Klosabüachli"], b: "Klausenbüchlein: darin zählten die Kinder ihre Gebete und guten Taten für den Nikolaus" },
+  { w: ["Klausenholz", "Klausenhölzer"], b: "Kerbholz: für jedes Gebet wurde eine Kerbe eingeschnitten, der Klaus prüfte sie" },
+  { w: ["Klausenteller"], b: "Teller oder Schüssel, auf die der Klaus die Gaben legte" },
+  { w: ["Klosawiebli", "Klausenweible", "Klausenweiblein"], b: "Klausenweiblein: unsichtbare Begleiterin des Nikolaus, von ihr kam die Rute" },
+  { w: ["Saniklos"], b: "Sankt Nikolaus (Silbertaler Mundart)" }, { w: ["Saniklostig"], b: "Nikolaustag (Silbertaler Mundart)" },
+  { w: ["Klosatag"], b: "Klaustag, Nikolaustag (6. Dezember)" },
+  { w: ["Dararuata"], b: "Dornrute, Rute vom Hagebuttenstrauch" },
+  { w: ["Zelten", "Klausenzelten", "Birnenzelten"], b: "Früchtebrot aus Weizenmehl mit gedörrten Birnen, Nüssen und Feigen" },
+  { w: ["Schnitz"], b: "gedörrte Apfel- oder Birnenstücke" },
+  { w: ["Gualhupf"], b: "Gugelhupf" },
+  { w: ["Kreeza"], b: "Rückenkorb, Kraxe" }, { w: ["Krättlein", "Krättli"], b: "Körbchen" },
+  { w: ["Küachli"], b: "Schmalzgebäck" },
+  { w: ["Krautschneider"], b: "Montafoner Saisonarbeiter, die im Herbst in Deutschland das Kraut einschnitten" },
+  { w: ["Hengertbub"], b: "Bursche, der abends zum Hengert (gesellige Runde, oft bei einem Mädchen) kommt" },
+  { w: ["Freudläuten"], b: "festliches Glockengeläut vor der Christmette" },
+  { w: ["Montjola"], b: "Anhöhe oberhalb von Schruns" },
+  { w: ["Schad um dia Büscha"], b: "schade um die Bäumchen" },
+  { w: ["Franzos"], b: "Montafoner, der als Saisonarbeiter in Frankreich war", nur: "Montafon" },
+  { w: ["Einzieher"], b: "hob die Zinsen der Messstiftungen ein und erinnerte an die Termine", nur: "Montafon" },
+  { w: ["Psalter", "Psälter"], b: "drei Rosenkränze hintereinander gebetet" },
+  { w: ["Schäppele", "Schäppel"], b: "Krone der Brautleute und ledigen Mädchen zur Montafoner Tracht" },
+  { w: ["Schäppelemeitjana"], b: "Mädchen mit Schäppele" },
+  { w: ["Tschopa", "Juppa"], b: "Jacke der Montafoner Tracht" }, { w: ["Schlutta"], b: "Oberteil, Jacke über der Hemdbluse" },
+  { w: ["Fröndi"], b: "die Fremde: Saisonarbeit der Montafoner Männer auswärts" },
+  { w: ["Pofelware"], b: "wertloser Ramsch" },
+  { w: ["Gutele"], b: "Weihnachtsbäckerei, Kekse" }, { w: ["Kakes"], b: "Keks" },
+  { w: ["Landjäger"], b: "flachgepresste, geräucherte Rohwurst" },
+  { w: ["Salyziltalg"], b: "Salicyltalg, Fußsalbe gegen Wundlaufen" },
+  { w: ["Buschrändscher"], b: "abwertend für Buschräuber – gemeint sind die russischen Soldaten" },
+  { w: ["Wutki Palinga"], b: "Wodka und Pálinka (ungarischer Obstbrand), also Schnaps" },
+  { w: ["galizische Bienen"], b: "Soldatenwitz für Läuse" },
+  { w: ["X-Sachen"], b: "allerhand, unzählige Dinge" },
+  { w: ["Ländle"], b: "Vorarlberg" },
+  { w: ["Rauhnächte"], b: "die Nächte zwischen Weihnachten und Dreikönig, um die sich viel Aberglaube rankt" },
+  { w: ["Kronland"], b: "Land der österreichischen Reichshälfte, z. B. Tirol mit Vorarlberg" },
+  { w: ["Zischgold"], b: "Rauschgold, dünnes Messingblech als Baumschmuck" },
+  { w: ["Pfründe", "Pfründen", "Pfarrpfründe"], b: "Einkommen einer kirchlichen Stelle aus Stiftungen und Abgaben" },
+  { w: ["Expositur"], b: "Seelsorgestelle mit eigenem Priester, die aber von einer Mutterpfarre abhängt" },
+  { w: ["Kuratenhause", "Kuratenhaus"], b: "Wohnhaus des Seelsorgers (Kurat, Expositus)" },
+  { w: ["Benefizium", "Benefizien"], b: "gestiftete Priesterstelle mit eigenem Einkommen" },
+  { w: ["Frühmeßbenefiziums", "Frühmeßbenefizium"], b: "Stiftung für einen eigenen Priester, der die Frühmesse liest" },
+  { w: ["Frühmesser"], b: "Priester, der die Frühmesse liest" },
+  { w: ["Meßnergehaltes"], b: "Lohn des Mesners" },
+  { w: ["Verumlagung"], b: "Aufteilung der Kosten auf die Gemeindemitglieder" },
+  { w: ["Parzelle"], b: "Ortsteil einer Gemeinde – hier Innerberg als Teil von Bartholomäberg", nur: "Innerberg" },
+  { w: ["Dekanat"], b: "kirchlicher Bezirk mehrerer Pfarren unter einem Dekan" },
+  { w: ["Clerus"], b: "die Geistlichkeit" },
+  { w: ["Generalvikariates"], b: "Generalvikariat in Feldkirch: Vertretung des Bischofs von Brixen für Vorarlberg" },
 ];
 const GLOSSAR_INDEX = (() => {
   const m = [];
@@ -1431,13 +1484,82 @@ function glossarMarkieren(html, titel) {
   const schonMarkiert = new Set();
   let inKnopf = 0;
   return html.split(/(<[^>]+>)/).map((teil) => {
-    if (teil.startsWith("<")) { if (/^<button/i.test(teil)) inKnopf++; else if (/^<\/button/i.test(teil)) inKnopf = Math.max(0, inKnopf - 1); return teil; }
+    if (teil.startsWith("<")) { if (/^<button/i.test(teil) || /^<span[^>]*geld-wort/i.test(teil)) inKnopf++; else if (/^<\/(button|span)/i.test(teil)) inKnopf = Math.max(0, inKnopf - 1); return teil; }   // v492: auch nicht in Geldbeträgen
     if (inKnopf) return teil;
     return teil.replace(muster, (ganz, davor, treffer) => {
       const i = nachWort.get(treffer);
       if (i == null || schonMarkiert.has(i)) return ganz;   // je Geschichte nur das erste Vorkommen
       schonMarkiert.add(i);
       return `${davor}<span class="glossar-wort" role="button" tabindex="0" data-glossar="${i}">${treffer}</span>`;
+    });
+  }).join("");
+}
+// ===================== v492: Geldbeträge im Text =====================
+// Beträge wie „400 fl.“, „50 Kreuzer“, „vier Kreuzer“, „1 Krone“ werden antippbar; die Blase zeigt den heutigen Wert.
+// Kurs: aus dem Kasten „Was war das Geld wert?“ der Geschichte (Zeile „1 Gulden … | 14 €“), sonst Richtwerte unten.
+const GELD_EINHEIT = [
+  { m: "Gulden|Guldi|fl\\.?", art: "gulden", teil: 1, name: "1 Gulden" },
+  { m: "Kreuzer|kr\\.|Xr\\.", art: "gulden", teil: 0.01, name: "1 Gulden" },
+  { m: "Kronen|Krone", art: "krone", teil: 1, name: "1 Krone" },
+  { m: "Heller", art: "krone", teil: 0.01, name: "1 Krone" },
+  { m: "Schillinge?", art: "schilling", teil: 1, name: "1 Schilling" },
+  { m: "Groschen", art: "schilling", teil: 0.01, name: "1 Schilling" },
+];
+// € je Einheit (grob nach Kaufkraft); null = keine verlässliche Angabe (z. B. Kriegs- und Nachkriegsinflation)
+function geldRichtwert(art, jahr) {
+  if (art === "gulden") return 14;   // Gulden kommen nur als historische Währung vor (auch in späteren Rückblicken)
+  if (art === "krone") return jahr && jahr >= 1892 && jahr <= 1914 ? 6 : null;
+  if (art === "schilling") return jahr && jahr >= 1925 && jahr <= 1937 ? 3.6 : null;
+  return null;
+}
+const GELD_ZAHLWORT = { ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, zwanzig: 20, dreißig: 30, vierzig: 40, fünfzig: 50, hundert: 100, tausend: 1000 };
+function geldZahl(t) {
+  const w = GELD_ZAHLWORT[String(t).toLowerCase()];
+  if (w != null) return w;
+  const s = String(t).replace(/\s/g, "");
+  const n = /^\d{1,3}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, "")) : Number(s.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+function geldEuro(x) {   // gerundet und lesbar
+  if (x < 1) return `${Math.max(1, Math.round(x * 20) * 5)} Cent`;
+  const stufe = x < 20 ? 1 : x < 100 ? 5 : x < 1000 ? 10 : x < 10000 ? 100 : 1000;
+  const r = Math.round(x / stufe) * stufe;
+  return `${String(r).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} €`;
+}
+function geldKurse(g) {   // aus „Was war das Geld wert?“: „1 Gulden (1875) | 14 €“, „1 Kreuzer | 14 Cent“
+  const k = {};
+  for (const z of (typeof geldwertListe === "function" ? geldwertListe(g) : [])) {
+    const einheit = GELD_EINHEIT.find((e) => new RegExp(`^\\s*1\\s+(${e.m})(?![A-Za-zÄÖÜäöüß])`, "i").test(z.betrag));
+    const m = String(z.heute || "").match(/(\d+(?:[.,]\d+)?)\s*(?:[–-]\s*(\d+(?:[.,]\d+)?))?\s*(€|Euro|Cent)/i);
+    if (!einheit || !m) continue;
+    let wert = Number(m[1].replace(",", "."));
+    if (m[2]) wert = (wert + Number(m[2].replace(",", "."))) / 2;
+    if (/cent/i.test(m[3])) wert /= 100;
+    if (!k[einheit.art]) k[einheit.art] = wert / einheit.teil;
+  }
+  return k;
+}
+function geldMarkieren(html, g) {
+  const jahr = Number(String(g?.erscheinungsdatum || "").slice(0, 4)) || null;
+  const kurse = geldKurse(g);
+  const zahl = `\\d{1,3}(?:\\.\\d{3})+|\\d+(?:,\\d+)?|${Object.keys(GELD_ZAHLWORT).join("|")}`;
+  const muster = new RegExp(`(^|[^A-Za-zÄÖÜäöüß\\d.,])((${zahl})\\s?(${GELD_EINHEIT.map((e) => e.m).join("|")}))(?![A-Za-zÄÖÜäöüß])`, "gi");
+  let nr = 0, inKnopf = 0;
+  return html.split(/(<[^>]+>)/).map((teil) => {
+    if (teil.startsWith("<")) { if (/^<button/i.test(teil)) inKnopf++; else if (/^<\/button/i.test(teil)) inKnopf = Math.max(0, inKnopf - 1); return teil; }
+    if (inKnopf) return teil;
+    return teil.replace(muster, (ganz, davor, treffer, z, einheitText) => {
+      const einheit = GELD_EINHEIT.find((e) => new RegExp(`^(${e.m})$`, "i").test(einheitText));
+      const menge = geldZahl(z);
+      if (!einheit || menge == null || menge <= 0) return ganz;
+      if (einheit.art === "krone" && !/\d/.test(z)) return ganz;   // „eine Krone“ ist oft die Brautkrone, nicht Geld
+      let teilwert = einheit.teil;
+      if (einheit.art === "gulden" && teilwert < 1 && jahr && jahr < 1858) teilwert = 1 / 60;   // vor 1858: 1 Gulden = 60 Kreuzer
+      const kurs = kurse[einheit.art] ?? geldRichtwert(einheit.art, jahr);
+      if (!kurs) return ganz;
+      const heute = geldEuro(menge * teilwert * kurs);
+      const basis = `${einheit.name} ≈ ${geldEuro(kurs)}`;
+      return `${davor}<span class="glossar-wort geld-wort" role="button" tabindex="0" data-geld-nr="${nr++}" data-geld-heute="${chrEsc(heute)}" data-geld-basis="${chrEsc(basis)}">${treffer}</span>`;
     });
   }).join("");
 }
@@ -1449,14 +1571,18 @@ function glossarWoerter(g) {
 }
 function glossarBlaseZu() { document.getElementById("glossar-blase")?.remove(); }
 function glossarZeigen(el) {
-  const e = GLOSSAR[Number(el.dataset.glossar)];
-  if (!e) return;
+  const istGeld = el.dataset.geldHeute != null;   // v492
+  const e = istGeld ? null : GLOSSAR[Number(el.dataset.glossar)];
+  if (!istGeld && !e) return;
+  const schluessel = istGeld ? `geld-${el.dataset.geldNr}` : el.dataset.glossar;
   const offen = document.getElementById("glossar-blase");
-  if (offen && offen.dataset.fuer === el.dataset.glossar) { glossarBlaseZu(); return; }
+  if (offen && offen.dataset.fuer === schluessel) { glossarBlaseZu(); return; }
   glossarBlaseZu();
   const b = document.createElement("div");
-  b.id = "glossar-blase"; b.className = "glossar-blase"; b.dataset.fuer = el.dataset.glossar; b.setAttribute("role", "tooltip");
-  b.innerHTML = `<strong>${chrEsc(el.textContent)}</strong> – ${chrEsc(e.b)}<span class="glossar-quelle">Mundart-Glossar</span>`;
+  b.id = "glossar-blase"; b.className = `glossar-blase${istGeld ? " geld-blase" : ""}`; b.dataset.fuer = schluessel; b.setAttribute("role", "tooltip");
+  b.innerHTML = istGeld
+    ? `<strong>${chrEsc(el.textContent)}</strong> ≈ ${chrEsc(el.dataset.geldHeute)} heute<span class="glossar-quelle">${chrEsc(el.dataset.geldBasis || "")} · grob nach Kaufkraft</span>`
+    : `<strong>${chrEsc(el.textContent)}</strong> – ${chrEsc(e.b)}<span class="glossar-quelle">Mundart-Glossar</span>`;
   document.body.appendChild(b);
   const r = el.getBoundingClientRect();
   const breite = Math.min(320, window.innerWidth - 16);

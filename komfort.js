@@ -712,9 +712,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 491;   // bei jeder Version mit hochzählen
+const APP_VERSION = 492;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [492, ["💰 Geldbeträge in den Geschichten (z. B. „400 fl.“, „50 Kreuzer“) sind jetzt antippbar und zeigen gleich, was das heute ungefähr wäre", "📖 Viele neue Mundart- und Kirchenwörter im Glossar (z. B. Klosabüachli, Dararuata, Pfründe, Expositur)"]],
   [491, ["📰 Unter der Geschichte der Woche: die Geschichte der letzten Woche zum Nachlesen und – noch verschlossen 🔒 – der Titel der nächsten Woche"]],
   [490, ["🔊 Vorlesen mit Fortschrittsleiste wie bei Hörbüchern: Zeit gespielt und Restzeit, antippen oder ziehen zum Springen, ⏪ 30 / 30 ⏩", "Während des Vorlesens bleibt der Bildschirm an; beim Sperren hält es an und geht danach an derselben Stelle weiter", "Verwaltung › Geschichten: Liste zugeklappt – nur Woche und Titel, antippen zeigt alles"]],
   [489, ["💰 „Was war das Geld wert?“: Beträge sind jetzt auch bei dunkler Geräte-Einstellung lesbar – je Zeile der Wert damals ≈ heute in Euro, darunter das Beispiel"]],
