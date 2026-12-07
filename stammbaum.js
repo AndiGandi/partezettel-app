@@ -1,5 +1,5 @@
 // Familienspuren – Stammbaum: Ansichten, Verwandtschaft (Gebirge), Cousins, Lücken & Inseln, Plausibilität, 3D
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 496
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 497
 
 // ===================== Stammbaum v31 =====================
 let treeZoom = 1;
@@ -1234,6 +1234,40 @@ function treeBloodRelationship(aId, bId, model) {
   };
 }
 
+// v497: Mehrfach verwandt – alle unabhängigen Blutslinien zwischen zwei Personen.
+// Eine Linie endet bei einem „nächsten“ gemeinsamen Vorfahren (kein Kind von ihm ist selbst gemeinsamer Vorfahr);
+// Ehepaare mit gleichem Abstand werden zu einer Linie zusammengefasst.
+const TREE_LINIEN_MAX = 8;
+function treeAlleBlutLinien(aId, bId, model) {
+  model = model || treeRelationshipModel();
+  const aD = treeAncestorDistances(aId, model), bD = treeAncestorDistances(bId, model);
+  if (aD.has(bId) || bD.has(aId)) return [];
+  const gemeinsam = new Set([...aD.keys()].filter((x) => x !== aId && x !== bId && bD.has(x)));
+  const naechste = [...gemeinsam].filter((x) => ![...(model.childMap.get(x) || [])].some((k) => gemeinsam.has(k)));
+  const erledigt = new Set(), linien = [];
+  for (const x of naechste.sort((u, v) => (aD.get(u) + bD.get(u)) - (aD.get(v) + bD.get(v)))) {
+    if (erledigt.has(x)) continue;
+    erledigt.add(x);
+    const ahnen = [x];
+    for (const p of treePartnerVon(x)) {
+      if (naechste.includes(p) && !erledigt.has(p) && aD.get(p) === aD.get(x) && bD.get(p) === bD.get(x)) { ahnen.push(p); erledigt.add(p); }
+    }
+    const blood = { commonAncestor: x, aDistance: aD.get(x), bDistance: bD.get(x) };
+    blood.relation = treeBloodRelationFromDistances(aId, bId, blood.aDistance, blood.bDistance);
+    if (!blood.relation) continue;
+    const aWeg = treeParentPathToAncestor(aId, x, model) || [], bWeg = treeParentPathToAncestor(bId, x, model) || [];
+    linien.push({ ...blood, ahnen, path: treeBuildBloodPath(aId, bId, model, blood) || [], ueberA: aWeg[0] || null, ueberB: bWeg[0] || null });
+    if (linien.length >= TREE_LINIEN_MAX) break;
+  }
+  return linien;
+}
+function treeLinienTitel(l) {
+  const kurz = (id) => { const p = treePerson(id); return p ? [String(p.vorname || "").split(/\s+/)[0], p.nachname || p.Ledigenname].filter(Boolean).join(" ") : ""; };
+  const ahnen = l.ahnen.map((id) => { const p = treePerson(id); return p ? `${[p.vorname, p.nachname || p.Ledigenname].filter(Boolean).join(" ")}${p.Ledigenname && p.Ledigenname !== p.nachname ? ` geb. ${p.Ledigenname}` : ""}` : ""; }).filter(Boolean).join(" & ");
+  const ueber = [l.ueberA && l.aDistance > 1 ? kurz(l.ueberA) : "", l.ueberB && l.bDistance > 1 ? kurz(l.ueberB) : ""].filter(Boolean);
+  return { ahnen, ueber: ueber.length ? `über ${ueber.join(" und ")}` : "" };
+}
+
 function treeRelationshipGraph() {
   // Kompatibilität für die bestehende UI und für angeheiratete Beziehungen.
   const graph = new Map();
@@ -1753,7 +1787,10 @@ function treeRelationshipResult(aId, bId) {
   const blood = treeBloodRelationship(aId, bId, model);
   if (blood?.relation) {
     const path = treeBuildBloodPath(aId, bId, model, blood);
+    let linien = [];
+    try { linien = treeAlleBlutLinien(aId, bId, model); } catch {}
     return {
+      linien: linien.length > 1 ? linien : [],
       relation: blood.relation,
       path: path || [],
       sentence: treeRelationshipSentence(aId, bId, blood.relation),
@@ -2828,8 +2865,25 @@ function initTreeRelationshipUI() {
       renderStammbaum(personAId);
     }
     if (found.path === null) { result.innerHTML = `<strong>${escTree(found.relation)}</strong>`; return; }
+    if (found.linien?.length > 1) { treeLinienZeigen(result, personAId, personBId, found.linien, 0); return; }
     result.innerHTML = `<strong>${escTree(found.relation)}</strong>${found.sentence ? `<div class="tree-relationship-sentence">${escTree(found.sentence)}</div>` : ""}${found.pathText ? `<div class="tree-relationship-path"><span class="tree-relationship-path-title">So ergibt sich die Beziehung:</span>${escTree(found.pathText)}</div>` : ""}${found.path?.length ? treeRelationshipDarstellung(a.value, found.path) : ""}`;
   });
+}
+
+// v497: Ergebnis mit mehreren Linien – Übersicht oben, darunter Gebirge/Liste der gewählten Linie
+function treeLinienZeigen(result, aId, bId, linien, nr) {
+  const l = linien[nr];
+  const wort = (rel) => treeWortNachGeschlecht(rel, aId);
+  const knoepfe = linien.map((x, i) => {
+    const t = treeLinienTitel(x);
+    return `<button type="button" class="tree-linie${i === nr ? " is-active" : ""}" data-tree-linie="${i}" aria-pressed="${i === nr}"><span class="tree-linie__nr">Linie ${i + 1}</span><strong>${escTree(wort(x.relation))}</strong><small>gemeinsam: ${escTree(t.ahnen)}${t.ueber ? ` · ${escTree(t.ueber)}` : ""}</small></button>`;
+  }).join("");
+  result.innerHTML = `<strong>${escTree(wort(linien[0].relation))}</strong> <span class="tree-mehrfach">· mehrfach verwandt über ${linien.length} Linien</span>
+    <div class="tree-relationship-sentence">${escTree(treeRelationshipSentence(aId, bId, wort(l.relation)))}</div>
+    <div class="tree-linien" role="group" aria-label="Verwandtschaftslinien">${knoepfe}</div>
+    <div class="tree-relationship-path"><span class="tree-relationship-path-title">So ergibt sich Linie ${nr + 1}:</span>${escTree(treeHumanRelationshipPath(aId, l.path))}</div>
+    ${l.path?.length ? treeRelationshipDarstellung(aId, l.path) : ""}`;
+  result.querySelectorAll("[data-tree-linie]").forEach((k) => k.addEventListener("click", () => treeLinienZeigen(result, aId, bId, linien, Number(k.dataset.treeLinie))));
 }
 
 function treePersonSearchText(person) {
@@ -3085,7 +3139,7 @@ async function renderBaum3D(rootId) {
   try {
     if (!treeModul3D) {
       stage.innerHTML = '<div class="tree-empty">3D-Ansicht wird geladen …</div>';
-      treeModul3D = await import("./tree3d.js?v=496");
+      treeModul3D = await import("./tree3d.js?v=497");
     }
     if (lauf !== tree3dLadeLauf || treeViewMode !== "tree3d") return;
     await treeModul3D.baumZeigen(stage, { rootId, gens, knoten, titel }, {

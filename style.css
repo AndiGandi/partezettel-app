@@ -2701,3 +2701,12 @@ body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
 .tb-kalenderblatt--mini { width: 30px; margin: 0; border-radius: 5px; flex: 0 0 auto; box-shadow: none; }
 .tb-kalenderblatt--mini span { font-size: .5rem; line-height: 1.5; letter-spacing: .03em; }
 .tb-kalenderblatt--mini b { font-size: .95rem; line-height: 1.35; }
+
+/* v497: mehrfach verwandt – Linien zur Auswahl */
+.tree-mehrfach { color: #174f3b; font-weight: 600; }
+.tree-linien { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0 .4rem; }
+.tree-linie { flex: 1 1 220px; display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.tree-linie.is-active { border-color: #174f3b; background: #edf1e9; box-shadow: inset 3px 0 0 #174f3b; }
+.tree-linie__nr { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
+.tree-linie small { font-size: .82rem; color: var(--ink-soft); line-height: 1.35; }
+.pv-mehrfach { font-size: .9rem; color: #174f3b; }
