@@ -2480,6 +2480,12 @@ body.offline-modus .person-card__audio-toggle,body.offline-modus .person-card__a
 .geschichte-herkunft { font-style: italic; color: var(--muted, #6b6b6b); margin: 6px 0; }
 .geschichte-text p { margin: 0 0 .7em; line-height: 1.6; font-family: Georgia, "Times New Roman", serif; font-size: 1.03rem; }
 .geschichte-person { font: inherit; font-weight: 600; }
+/* v494: heutige Einordnung – deutlich anders als der Zeitungstext */
+.geschichte-einordnung { margin: 1.1em 0 .6em; padding: .7rem .9rem .3rem; border-left: 4px solid #174f3b; border-radius: 8px; background: #edf1e9; }
+.geschichte-einordnung p { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: .95rem; line-height: 1.55; color: #2b2a28; }
+.geschichte-einordnung p strong { color: #174f3b; }
+.geschichte-einordnung .geschichte-einordnung-kopf { margin: 0 0 .6em; font-weight: 700; color: #174f3b; font-size: 1rem; }
+.geschichte-einordnung-kopf span { display: block; font-weight: 400; font-size: .82rem; font-style: italic; color: #5c574e; }
 .geschichte-personen { margin: 8px 0; }
 .geschichte-knoepfe { margin: 8px 0; }
 .gv-liste { list-style: none; margin: 0 0 1rem; padding: 0; }

@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 493
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 494
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 493
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 494
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -877,7 +877,7 @@ document.getElementById("geschichten-liste")?.addEventListener("click", async (e
   const li = e.target.closest("[data-gid]"); if (!li) return;
   const g = gvListe.find((x) => x.id === li.dataset.gid); if (!g) return;
   const vl = e.target.closest("[data-gv-vorlesen]");
-  if (vl) { if (typeof vorlesenUmschalten === "function") vorlesenUmschalten(`${g.titel}. ${geschichteHerkunft(g)}. ${g.text}`, vl); return; }
+  if (vl) { if (typeof vorlesenUmschalten === "function") vorlesenUmschalten(geschichteVorlesetext(g), vl); return; }
   if (e.target.closest("[data-gv-vorschau]")) { gvVorschau(g); return; }
   if (e.target.closest("[data-gv-info]")) { void gvInfo(g); return; }   // v488
   const pb = e.target.closest("[data-gv-person]");

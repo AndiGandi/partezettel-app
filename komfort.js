@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 493
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 494
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -713,9 +713,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 493;   // bei jeder Version mit hochzählen
+const APP_VERSION = 494;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [494, ["Geschichten: Die „Einordnung“ am Ende ist jetzt als heutige Erläuterung abgesetzt (grüner Kasten, andere Schrift) – so sieht man sofort, was aus der Zeitung stammt und was nicht; beim Vorlesen wird der Übergang angesagt"]],
   [493, ["🔔 Mitteilungen: Unter ⚙ Konto einschalten – jeden Montag früh kommt eine Nachricht, wenn die neue Geschichte der Woche da ist; antippen öffnet die Chronik"]],
   [492, ["💰 Geldbeträge in den Geschichten (z. B. „400 fl.“, „50 Kreuzer“) sind jetzt antippbar und zeigen gleich, was das heute ungefähr wäre", "📖 Viele neue Mundart- und Kirchenwörter im Glossar (z. B. Klosabüachli, Dararuata, Pfründe, Expositur)"]],
   [491, ["📰 Unter der Geschichte der Woche: die Geschichte der letzten Woche zum Nachlesen und – noch verschlossen 🔒 – der Titel der nächsten Woche"]],

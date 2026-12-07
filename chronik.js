@@ -1338,7 +1338,24 @@ function geschichteTextHtml(g) {
   }
   html = geldMarkieren(html, g);                    // v492: Geldbeträge antippbar (heutiger Wert)
   html = glossarMarkieren(html, g.titel || "");   // v484: Mundart-Wörter antippbar
-  return html.split(/\n\s*\n/).map((a) => `<p>${a.replace(/\n/g, "<br>")}</p>`).join("");
+  // v494: ab dem Absatz „Einordnung“ folgt heutige Erläuterung – optisch klar vom Zeitungstext getrennt
+  const absaetze = html.split(/\n\s*\n/);
+  const ab = absaetze.findIndex((a) => EINORDNUNG_RE.test(a));
+  const p = (a) => `<p>${a.replace(/\n/g, "<br>")}</p>`;
+  if (ab < 0) return absaetze.map(p).join("");
+  const erl = absaetze.slice(ab + 1).map((a) => {
+    const m = a.match(/^(\d+\.\s[^\n]+)\n([\s\S]+)$/);     // „1. Überschrift“ + Text darunter
+    return m ? `<p><strong>${m[1]}</strong><br>${m[2].replace(/\n/g, "<br>")}</p>` : p(a);
+  }).join("");
+  return absaetze.slice(0, ab).map(p).join("")
+    + `<aside class="geschichte-einordnung"><p class="geschichte-einordnung-kopf">🔎 Einordnung <span>heutige Erläuterung – nicht aus der Zeitung</span></p>${erl}</aside>`;
+}
+const EINORDNUNG_RE = /^\s*(?:zur\s+|heutige\s+)?einordnung\s*:?\s*$/i;
+function geschichteVorlesetext(g) {
+  // Beim Vorlesen hörbar machen, wo der Zeitungstext endet
+  const t = String(g.text || "").split(/\n\s*\n/)
+    .map((a) => EINORDNUNG_RE.test(a) ? "Ende des Zeitungstextes. Es folgt eine heutige Einordnung." : a).join("\n\n");
+  return `${g.titel}. ${geschichteHerkunft(g)}. ${t}`;
 }
 
 // ===================== v484: Mundart-Glossar =====================
@@ -1693,7 +1710,7 @@ document.addEventListener("click", (e) => {
     || archivGeschichten.get(b.dataset.geschichteVorlesen)
     || (typeof gvListe !== "undefined" ? gvListe.find((x) => x.id === b.dataset.geschichteVorlesen) : null);   // v485: auch aus der Vorschau
   if (g && !b.closest(".gv-vorschau")) { geschichteAlsGelesen(g.id); if (!VL_LAEUFT_FUER(b)) geschichteGesehenMelden(g.id, true); }
-  if (g && typeof vorlesenUmschalten === "function") vorlesenUmschalten(`${g.titel}. ${geschichteHerkunft(g)}. ${g.text}`, b);
+  if (g && typeof vorlesenUmschalten === "function") vorlesenUmschalten(geschichteVorlesetext(g), b);
 });
 
 /* ===================== v429: Allgemeine Suche („Alles durchsuchen“) ===================== */
