@@ -2679,3 +2679,25 @@ body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
 /* v493: Mitteilungen */
 .push-hinweis { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #eef3ef; font-size: .92em; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .gv-push-zeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .92em; color: #444; margin: 6px 0 10px; }
+
+/* v495: Gruppenfotos als Galerie */
+.gf-galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .8rem; margin-top: .6rem; }
+.gf-karte { position: relative; border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+.gf-oeffnen { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+.gf-oeffnen:active { opacity: .85; }
+.gf-karte img.gf-bild { display: block; width: 100%; height: 170px; object-fit: cover; background: #ece7da; border-radius: 0; cursor: pointer; }
+.gf-text { display: flex; flex-direction: column; gap: .15rem; padding: .55rem .7rem .65rem; }
+.gf-text strong { font-family: Georgia, serif; font-weight: 400; font-size: 1.02rem; overflow-wrap: anywhere; }
+.gf-text small { font-size: .85rem; color: var(--ink-soft); }
+.gf-bearbeiten { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,.92) !important; border-radius: 50% !important; min-width: 42px; min-height: 42px; padding: 0 !important; }
+.gf-vorschau { max-height: 260px; }
+.gf-status { margin-top: .4rem; text-align: center; }
+.gf-neu-zuschneiden { text-align: center; margin: .3rem 0 0; }
+#gruppenfoto-abbrechen { margin-top: .5rem; }
+#gruppenfoto-waehlen[hidden] { display: none !important; }
+
+/* v495: Tagesblatt-Knopf in der Chronik mit demselben grünen Kalenderblatt wie das Tagesblatt */
+.chr-tb-knopf { gap: .55rem; padding-top: .4rem; padding-bottom: .4rem; }
+.tb-kalenderblatt--mini { width: 30px; margin: 0; border-radius: 5px; flex: 0 0 auto; box-shadow: none; }
+.tb-kalenderblatt--mini span { font-size: .5rem; line-height: 1.5; letter-spacing: .03em; }
+.tb-kalenderblatt--mini b { font-size: .95rem; line-height: 1.35; }

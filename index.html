@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 494 -->
+    <!-- Version 495 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=494">
+<link rel="stylesheet" href="style.css?v=495">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -120,7 +120,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 494</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 495</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -463,44 +463,48 @@
 
   <!-- ===================== TAB: FOTOS ===================== -->
   <section id="tab-fotos" class="tab-panel">
-    <fieldset class="field-group" data-rolle="bearbeiter">
-      <legend>📷 Gruppenfotos</legend>
-      <p class="capture-status">Hier werden ausschließlich Fotos verwaltet, die als Gruppenfoto gekennzeichnet sind oder bereits Personen-Markierungen besitzen. Normale Personenfotos bleiben hier ausgeblendet.</p>
-      <label class="btn btn--primary btn--full capture-btn" style="margin-top:.5rem;">
+    <fieldset class="field-group gf-neu" data-rolle="bearbeiter">
+      <legend>📷 Neues Gruppenfoto</legend>
+      <label class="btn btn--primary btn--full capture-btn" id="gruppenfoto-waehlen">
         <span>＋ Foto auswählen</span>
         <input type="file" id="gruppenfoto-input" accept="image/*" hidden>
       </label>
-      <label class="form-field" style="margin-top:.75rem;">Bezeichnung (optional)
-        <input type="text" id="gruppenfoto-titel" placeholder="z. B. Eiserne Hochzeit 1934" maxlength="200">
-      </label>
-      <div class="form-row" style="margin-top:.5rem;">
-        <label class="form-field">Aufnahmetag (optional)
-          <select id="gruppenfoto-tag" aria-label="Aufnahmetag"><option value="">Tag</option></select>
+      <div id="gruppenfoto-formular" hidden>
+        <img id="gruppenfoto-preview" class="preview-img gf-vorschau" hidden alt="Ausgewähltes Foto">
+        <div id="gruppenfoto-status" class="capture-status gf-status">Kein Foto ausgewählt</div>
+        <p class="hilfe-knoepfe gf-neu-zuschneiden"><button type="button" id="gruppenfoto-zuschneiden" class="btn btn--ghost">✂︎ Nochmals zuschneiden</button></p>
+        <label class="form-field" style="margin-top:.75rem;">Bezeichnung (optional)
+          <input type="text" id="gruppenfoto-titel" placeholder="z. B. Eiserne Hochzeit 1934" maxlength="200">
         </label>
-        <label class="form-field">Aufnahmemonat (optional)
-          <select id="gruppenfoto-monat" aria-label="Aufnahmemonat"><option value="">Monat</option></select>
-        </label>
-        <label class="form-field">Aufnahmejahr (optional)
-          <select id="gruppenfoto-jahr" aria-label="Aufnahmejahr"><option value="">Jahr</option></select>
-        </label>
-      </div>
-      <img id="gruppenfoto-preview" class="preview-img" hidden>
-      <div id="gruppenfoto-status" class="capture-status" style="margin-top:.5rem;">Kein Foto ausgewählt</div>
-      <div class="gruppenfoto-personen-auswahl" style="margin-top:.8rem;">
-        <div class="gruppenfoto-personen-auswahl__kopf">
-          <span>Personen auf dem Foto *</span>
-          <strong id="gruppenfoto-personen-anzahl">0 ausgewählt</strong>
+        <div class="form-row" style="margin-top:.5rem;">
+          <label class="form-field">Aufnahmetag (optional)
+            <select id="gruppenfoto-tag" aria-label="Aufnahmetag"><option value="">Tag</option></select>
+          </label>
+          <label class="form-field">Aufnahmemonat (optional)
+            <select id="gruppenfoto-monat" aria-label="Aufnahmemonat"><option value="">Monat</option></select>
+          </label>
+          <label class="form-field">Aufnahmejahr (optional)
+            <select id="gruppenfoto-jahr" aria-label="Aufnahmejahr"><option value="">Jahr</option></select>
+          </label>
         </div>
-        <input type="search" id="gruppenfoto-personen-suche" class="gruppenfoto-personen-suche" placeholder="Person suchen …" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
-        <div id="gruppenfoto-personen-liste" class="gruppenfoto-personen-liste" aria-label="Personen auswählen"></div>
+        <div class="gruppenfoto-personen-auswahl" style="margin-top:.8rem;">
+          <div class="gruppenfoto-personen-auswahl__kopf">
+            <span>Personen auf dem Foto *</span>
+            <strong id="gruppenfoto-personen-anzahl">0 ausgewählt</strong>
+          </div>
+          <input type="search" id="gruppenfoto-personen-suche" class="gruppenfoto-personen-suche" placeholder="Person suchen …" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+          <div id="gruppenfoto-personen-liste" class="gruppenfoto-personen-liste" aria-label="Personen auswählen"></div>
+        </div>
+        <p class="capture-status">Mehrere Personen können gleich ausgewählt werden. Nach dem Speichern setzt du die Nummern auf dem Foto; unbekannte Personen lassen sich dort ergänzen.</p>
+        <button type="button" id="gruppenfoto-speichern" class="btn btn--primary btn--full">Foto speichern</button>
+        <button type="button" id="gruppenfoto-abbrechen" class="btn btn--ghost btn--full">Abbrechen</button>
       </div>
-      <p class="capture-status">Mehrere Personen können bereits beim ersten Anlegen ausgewählt werden. Unbekannte Personen können anschließend direkt am Foto ergänzt werden.</p>
-      <button type="button" id="gruppenfoto-speichern" class="btn btn--primary btn--full">Foto speichern</button>
       <p id="gruppenfoto-message" class="form-message"></p>
     </fieldset>
     <fieldset class="field-group">
-      <legend>Gespeicherte Fotos</legend>
-      <div id="gruppenfoto-liste" class="detail-media-list"></div>
+      <legend>Gruppenfotos</legend>
+      <p class="capture-status">Foto antippen: Es öffnet sich groß, mit Nummern und den Namen aller Personen darauf. Ein Name führt zur Person.<span data-rolle="bearbeiter"> Mit ✏️ änderst du Bezeichnung, Datum und Personen.</span></p>
+      <div id="gruppenfoto-liste" class="gf-galerie"></div>
       <p id="gruppenfoto-leer" class="list-empty">Noch keine Fotos.</p>
     </fieldset>
   </section>
@@ -565,7 +569,7 @@
     <div class="field-group hilfe-karte">
       <h3>📅 Chronik, Tagesblatt und Geschichte der Woche</h3>
       <ul class="hilfe-liste">
-        <li><strong>Tagesblatt:</strong> erscheint einmal am Tag von selbst mit Mond nach dem Vorarlberger Kalender, Namenstag, Bauernregel, Kirchenjahr und „heute vor … Jahren“. Mit ‹ und › blätterst du zu anderen Tagen. In der Chronik öffnest du es jederzeit mit „📅 Tagesblatt heute“, ganz unten im Tagesblatt lässt es sich abschalten.</li>
+        <li><strong>Tagesblatt:</strong> erscheint einmal am Tag von selbst mit Mond nach dem Vorarlberger Kalender, Namenstag, Bauernregel, Kirchenjahr und „heute vor … Jahren“. Mit ‹ und › blätterst du zu anderen Tagen. In der Chronik öffnest du es jederzeit mit „Tagesblatt heute“, ganz unten im Tagesblatt lässt es sich abschalten.</li>
         <li><strong>📰 Geschichte der Woche:</strong> Jeden Montag kommt eine Geschichte aus alten Montafoner Zeitungen. Ist sie neu, steht sie groß und aufgeklappt oben im Tagesblatt, mit „NEU“. Bis Sonntag kannst du sie in der <em>Chronik</em> nachlesen und dir vorlesen lassen. Unterstrichene Namen sind Personen aus dem Bestand und lassen sich antippen. <strong>Gepunktet unterstrichene Wörter</strong> sind Mundart oder alte Begriffe (z. B. „Leui“, „Maisäß“, „Gulden“): Antippen zeigt die Bedeutung. Unter der Geschichte siehst du die von letzter Woche zum Nachlesen und – noch verschlossen 🔒 – den Titel der nächsten. Frühere Geschichten findest du unter <strong>📚 Alle bisherigen Geschichten</strong>. Kommen Geldbeträge vor, zeigt der Kasten <strong>💰 Was war das Geld wert?</strong> darunter, was ein Gulden, Kreuzer, eine Krone usw. damals ungefähr in heutigen Euro wert war. Auch die <strong>Beträge im Text</strong> (z. B. „400 fl.“) sind unterstrichen: Antippen zeigt gleich den ungefähren Wert in heutigen Euro.</li>
         <li><strong>Zahlen und Rekorde:</strong> älteste Personen, längste Ehen, meiste Kinder, Namen, Todesumstände, Häuser. Der Bestand ist unvollständig, die Zahlen sind eine Orientierung.</li>
         <li><strong>Zeitgeschehen:</strong> Ereignisse aus Montafon, Vorarlberg und der Welt (⛪ = Bartholomäberg). In der Personenansicht steht, was während ihres Lebens geschah.</li>
@@ -576,8 +580,8 @@
     <div class="field-group hilfe-karte">
       <h3>🖼️ Gruppenfotos und 📄 Familienübersicht</h3>
       <ul class="hilfe-liste">
-        <li><strong>Gruppenfoto:</strong> Tippst du auf einen Namen im Foto, öffnet sich die Person. Das ✕ führt ins Gruppenfoto zurück.</li>
-        <li data-rolle="bearbeiter"><strong>Markieren:</strong> Gruppenfotos hochladen und Personen darauf markieren.</li>
+        <li><strong>Gruppenfoto:</strong> Im Reiter <em>Gruppenfoto</em> stehen alle Gruppenbilder als Galerie. Antippen öffnet das Foto groß mit Nummern und Namen. Tippst du auf einen Namen, öffnet sich die Person; das ✕ führt ins Gruppenfoto zurück.</li>
+        <li data-rolle="bearbeiter"><strong>Neues Gruppenfoto:</strong> „＋ Foto auswählen“, zuschneiden, dann Bezeichnung, Datum und Personen eintragen und speichern. Danach setzt du die Nummern auf die Personen. Mit ✏️ an einem Foto änderst du später Angaben und Personen.</li>
         <li><strong>Familienübersicht als PDF</strong> (Reiter <em>Import / Export</em>): zum Ansehen oder Ausdrucken. Sie ist <strong>vertraulich</strong> und wird nur nach Absprache mit dem Eigentümer weitergegeben.</li>
       </ul>
     </div>
@@ -766,8 +770,7 @@
     <div class="chr-kopf">
       <div><h2>Chronik &amp; Statistik</h2><p id="chronik-status" class="capture-status">Wird beim Öffnen berechnet.</p><p class="chr-vorbehalt">ℹ️ Berechnet aus dem aktuellen, unvollständigen Datenbestand (Lebensdaten und Wohnorte fehlen teilweise). Alle Zahlen dienen nur der Orientierung, nicht als gesicherte Tatsachen.</p></div>
       <div class="chr-kopf-knoepfe">
-        <button type="button" id="chronik-tagesblatt" class="btn btn--primary">📅 Tagesblatt heute</button>
-        <button type="button" id="chronik-neu" class="btn btn--secondary">⟳ Neu berechnen</button>
+        <button type="button" id="chronik-tagesblatt" class="btn btn--primary chr-tb-knopf"><span class="tb-kalenderblatt tb-kalenderblatt--mini" aria-hidden="true"><span id="chr-tb-monat">–</span><b id="chr-tb-tag">–</b></span>Tagesblatt heute</button>
       </div>
     </div>
     <details class="chr-hilfe">
@@ -1228,18 +1231,18 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=494"></script>
+<script src="hinweise.js?v=495"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=494"></script>
-<script src="erfassung.js?v=494"></script>
-<script src="bestand.js?v=494"></script>
-<script src="person.js?v=494"></script>
-<script src="export.js?v=494"></script>
-<script src="stammbaum.js?v=494"></script>
-<script src="import.js?v=494"></script>
-<script src="komfort.js?v=494"></script>
-<script src="chronik.js?v=494"></script>
-<script src="pruefung.js?v=494"></script>
-<script src="partezettel_ki.js?v=494"></script>
+<script src="grundlagen.js?v=495"></script>
+<script src="erfassung.js?v=495"></script>
+<script src="bestand.js?v=495"></script>
+<script src="person.js?v=495"></script>
+<script src="export.js?v=495"></script>
+<script src="stammbaum.js?v=495"></script>
+<script src="import.js?v=495"></script>
+<script src="komfort.js?v=495"></script>
+<script src="chronik.js?v=495"></script>
+<script src="pruefung.js?v=495"></script>
+<script src="partezettel_ki.js?v=495"></script>
 </body>
 </html>

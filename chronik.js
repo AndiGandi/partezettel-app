@@ -566,6 +566,8 @@ async function zeigeChronik(neu = false) {
   const ziel = document.getElementById("chronik-inhalt");
   const status = document.getElementById("chronik-status");
   if (!ziel) return;
+  chronikTagesblattKnopf();
+  if (!neu && chronikCache?.geladen && Date.now() - chronikCache.geladen.getTime() > CHRONIK_FRISCH_MS) neu = true;   // v495
   const zeichenSchluessel = () => `${chronikStand}|${datenStand}|${new Date().toDateString()}|${typeof zugang !== "undefined" ? zugang?.rolle : ""}`;
   if (!neu && chronikCache && chronikStand === datenStand && chronikGezeichnet === zeichenSchluessel() && ziel.children.length) return;   // unverändert: nicht neu rechnen
   if (status) status.textContent = "Wird berechnet …";
@@ -587,7 +589,16 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest?.(".chr-link");
   if (b?.dataset.pid) openPersonDetail(b.dataset.pid);
 });
-document.getElementById("chronik-neu")?.addEventListener("click", () => zeigeChronik(true));
+// v495: „Neu berechnen“ entfällt – Änderungen auf diesem Gerät erscheinen sofort, Änderungen anderer
+// werden beim Öffnen der Chronik nachgeladen, wenn der letzte Stand älter als 10 Minuten ist.
+const CHRONIK_FRISCH_MS = 10 * 60 * 1000;
+function chronikTagesblattKnopf() {
+  const t = new Date(), opt = { timeZone: "Europe/Vienna" };
+  const m = document.getElementById("chr-tb-monat"), d = document.getElementById("chr-tb-tag");
+  if (m) m.textContent = t.toLocaleDateString("de-AT", { ...opt, month: "short" }).replace(".", "").toUpperCase();
+  if (d) d.textContent = t.toLocaleDateString("de-AT", { ...opt, day: "numeric" }).replace(".", "");
+}
+chronikTagesblattKnopf();
 document.querySelector('.tab-btn[data-tab="chronik"]')?.addEventListener("click", () => zeigeChronik(false));
 
 /* ---------- Zeitgeschehen in der Personenansicht ---------- */
@@ -1556,29 +1567,48 @@ function geldKurse(g) {   // aus „Was war das Geld wert?“: „1 Gulden (1875
   }
   return k;
 }
+// v495: Kommen viele Beträge vor (Rechnungen, Listen), werden nur die wichtigsten – die höchsten – markiert
+const GELD_HOECHSTENS = 5;
 function geldMarkieren(html, g) {
   const jahr = Number(String(g?.erscheinungsdatum || "").slice(0, 4)) || null;
   const kurse = geldKurse(g);
   const zahl = `\\d{1,3}(?:\\.\\d{3})+|\\d+(?:,\\d+)?|${Object.keys(GELD_ZAHLWORT).join("|")}`;
   const muster = new RegExp(`(^|[^A-Za-zÄÖÜäöüß\\d.,])((${zahl})\\s?(${GELD_EINHEIT.map((e) => e.m).join("|")}))(?![A-Za-zÄÖÜäöüß])`, "gi");
-  let nr = 0, inKnopf = 0;
-  return html.split(/(<[^>]+>)/).map((teil) => {
-    if (teil.startsWith("<")) { if (/^<button/i.test(teil)) inKnopf++; else if (/^<\/button/i.test(teil)) inKnopf = Math.max(0, inKnopf - 1); return teil; }
-    if (inKnopf) return teil;
-    return teil.replace(muster, (ganz, davor, treffer, z, einheitText) => {
-      const einheit = GELD_EINHEIT.find((e) => new RegExp(`^(${e.m})$`, "i").test(einheitText));
-      const menge = geldZahl(z);
-      if (!einheit || menge == null || menge <= 0) return ganz;
-      if (einheit.art === "krone" && !/\d/.test(z)) return ganz;   // „eine Krone“ ist oft die Brautkrone, nicht Geld
-      let teilwert = einheit.teil;
-      if (einheit.art === "gulden" && teilwert < 1 && jahr && jahr < 1858) teilwert = 1 / 60;   // vor 1858: 1 Gulden = 60 Kreuzer
-      const kurs = kurse[einheit.art] ?? geldRichtwert(einheit.art, jahr);
-      if (!kurs) return ganz;
-      const heute = geldEuro(menge * teilwert * kurs);
-      const basis = `${einheit.name} ≈ ${geldEuro(kurs)}`;
-      return `${davor}<span class="glossar-wort geld-wort" role="button" tabindex="0" data-geld-nr="${nr++}" data-geld-heute="${chrEsc(heute)}" data-geld-basis="${chrEsc(basis)}">${treffer}</span>`;
-    });
-  }).join("");
+  const bewerten = (z, einheitText) => {
+    const einheit = GELD_EINHEIT.find((e) => new RegExp(`^(${e.m})$`, "i").test(einheitText));
+    const menge = geldZahl(z);
+    if (!einheit || menge == null || menge <= 0) return null;
+    if (einheit.art === "krone" && !/\d/.test(z)) return null;   // „eine Krone“ ist oft die Brautkrone, nicht Geld
+    let teilwert = einheit.teil;
+    if (einheit.art === "gulden" && teilwert < 1 && jahr && jahr < 1858) teilwert = 1 / 60;   // vor 1858: 1 Gulden = 60 Kreuzer
+    const kurs = kurse[einheit.art] ?? geldRichtwert(einheit.art, jahr);
+    if (!kurs) return null;
+    const euro = menge * teilwert * kurs;
+    return { euro, heute: geldEuro(euro), basis: `${einheit.name} ≈ ${geldEuro(kurs)}` };
+  };
+  // Durchlauf über die Textteile (nicht in HTML-Tags und nicht in Personen-Knöpfen)
+  const durchlaufen = (ersetzen) => {
+    let inKnopf = 0;
+    return html.split(/(<[^>]+>)/).map((teil) => {
+      if (teil.startsWith("<")) { if (/^<button/i.test(teil)) inKnopf++; else if (/^<\/button/i.test(teil)) inKnopf = Math.max(0, inKnopf - 1); return teil; }
+      if (inKnopf) return teil;
+      return teil.replace(muster, ersetzen);
+    }).join("");
+  };
+  const werte = [];
+  durchlaufen((ganz, davor, treffer, z, e) => { const w = bewerten(z, e); if (w) werte.push(w.euro); return ganz; });
+  let erlaubt = null;   // Indizes der markierten Beträge (null = alle)
+  if (werte.length > GELD_HOECHSTENS) {
+    erlaubt = new Set(werte.map((euro, i) => ({ euro, i })).sort((x, y) => y.euro - x.euro || x.i - y.i).slice(0, GELD_HOECHSTENS).map((x) => x.i));
+  }
+  let nr = 0, idx = 0;
+  return durchlaufen((ganz, davor, treffer, z, e) => {
+    const w = bewerten(z, e);
+    if (!w) return ganz;
+    if (erlaubt && !erlaubt.has(idx++)) return ganz;
+    if (!erlaubt) idx++;
+    return `${davor}<span class="glossar-wort geld-wort" role="button" tabindex="0" data-geld-nr="${nr++}" data-geld-heute="${chrEsc(w.heute)}" data-geld-basis="${chrEsc(w.basis)}">${treffer}</span>`;
+  });
 }
 // v485: erkannte Mundart-Wörter einer Geschichte (für die Kontrolle in der Verwaltung)
 function glossarWoerter(g) {

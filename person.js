@@ -1,5 +1,5 @@
 // Familienspuren – Personenansicht und Bearbeiten: Felder, Fotos, Gruppenfoto, Sprachnotizen, Familie, Löschen
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 494
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 495
 
 // ==========================================================
 // PERSON-DETAIL / BEARBEITEN
@@ -1682,62 +1682,113 @@ function fuelleGruppenfotoPersonen() {
 gruppenfotoPersonenSuche?.addEventListener("input", fuelleGruppenfotoPersonen);
 gruppenfotoPersonenSuche?.addEventListener("search", fuelleGruppenfotoPersonen);
 
+// v495: Gruppenfotos als Galerie – Antippen öffnet die Ansicht mit Nummern und Namen (für alle),
+// ✏️ öffnet die Bearbeitung (nur Bearbeiter und Eigentümer)
+function gruppenfotoDatumText(foto) {
+  const p2 = (v) => String(v).padStart(2, "0");
+  if (!foto?.aufnahme_jahr) return "";
+  if (foto.aufnahme_tag && foto.aufnahme_monat) return `${p2(foto.aufnahme_tag)}.${p2(foto.aufnahme_monat)}.${foto.aufnahme_jahr}`;
+  return foto.aufnahme_monat ? `${p2(foto.aufnahme_monat)}.${foto.aufnahme_jahr}` : String(foto.aufnahme_jahr);
+}
+async function gruppenfotoAnsehen(foto, url) {
+  if (!url) url = fotoBildMemoryCache.get(foto.dateipfad) || await ladeFotoBild(foto.dateipfad);
+  if (!url) { if (gruppenfotoMessage) gruppenfotoMessage.textContent = "Foto konnte nicht geladen werden."; return; }
+  if (!Array.isArray(personenCache) || !personenCache.length) { try { await loadPersonen(); } catch {} }
+  const { data: markers, error } = await sb.from("foto_personen").select("id, personen_id, nummer, position_x, position_y, position_format").eq("foto_id", foto.id).order("nummer", { ascending: true });
+  if (error) debugLog(`⚠️ Gruppenfoto-Markierungen: ${error.message}`);
+  openGruppenfotoViewer(url, markers || [], foto);
+}
 async function ladeGruppenfotoListe() {
   if (!gruppenfotoListe) return;
   const { data, error } = await sb.from("fotos").select("*").eq("gruppenfoto", true).order("id", { ascending: false });
   if (error) { if (gruppenfotoMessage) gruppenfotoMessage.textContent = `Fehler: ${error.message}`; return; }
   const fotos = data || [];
-  // Beim ersten App-Laden auch die Gruppenbilder selbst laden. Die gemeinsame
-  // Foto-Cache-Funktion verhindert erneute Downloads bei weiteren Ansichten.
+  // Anzahl Personen je Foto (eine Abfrage für alle)
+  const anzahl = new Map();
+  if (fotos.length) {
+    try {
+      const { data: fp } = await sb.from("foto_personen").select("foto_id").in("foto_id", fotos.map((f) => f.id));
+      for (const r of fp || []) anzahl.set(r.foto_id, (anzahl.get(r.foto_id) || 0) + 1);
+    } catch {}
+  }
   const fotoUrls = await ladeFotoBilder(fotos.map(f => f.dateipfad));
   gruppenfotoListe.innerHTML = "";
   gruppenfotoLeer.hidden = !!fotos.length;
+  const darf = typeof rolleDarfSchreiben === "function" ? rolleDarfSchreiben() : true;
   for (const foto of fotos) {
-    const div = document.createElement("div");
-    div.className = "detail-media-item gruppenfoto-uebersicht-item";
+    const karte = document.createElement("div");
+    karte.className = "gf-karte";
     const url = fotoUrls.get(foto.dateipfad) || "";
-    const titel = String(foto.titel || "").trim();
-    const datum = [foto.aufnahme_tag, foto.aufnahme_monat, foto.aufnahme_jahr].filter(v => v !== null && v !== undefined && v !== "").map((v, i) => String(v).padStart(i < 2 ? 2 : 4, "0"));
-    const datumText = foto.aufnahme_jahr ? (foto.aufnahme_tag && foto.aufnahme_monat ? `${String(foto.aufnahme_tag).padStart(2,"0")}.${String(foto.aufnahme_monat).padStart(2,"0")}.${foto.aufnahme_jahr}` : foto.aufnahme_monat ? `${String(foto.aufnahme_monat).padStart(2,"0")}.${foto.aufnahme_jahr}` : String(foto.aufnahme_jahr)) : "";
-    div.innerHTML = `<img class="gruppenfoto-miniatur" alt="Gruppenfoto" loading="eager"><div class="gruppenfoto-uebersicht-beschriftung"><span class="beziehung-text">📷 ${escapeHtml(titel || "Gruppenfoto")}</span>${datumText ? `<small class="gruppenfoto-datum">${escapeHtml(datumText)}</small>` : ""}</div><div class="gruppenfoto-uebersicht-aktionen"><button type="button" class="btn btn--secondary gruppenfoto-personen-btn">Foto öffnen / Personen</button><button type="button" class="btn btn--ghost gruppenfoto-metadaten-edit-btn" aria-label="Titel und Aufnahmedatum bearbeiten" title="Titel und Datum bearbeiten">✏️</button></div>`;
-    const img = div.querySelector(".gruppenfoto-miniatur");
+    const titel = String(foto.titel || "").trim() || "Gruppenfoto";
+    const datum = gruppenfotoDatumText(foto);
+    const n = anzahl.get(foto.id) || 0;
+    karte.innerHTML = `<button type="button" class="gf-oeffnen" aria-label="${escapeHtml(titel)} ansehen"><img class="gruppenfoto-miniatur gf-bild" alt="" loading="lazy"><span class="gf-text"><strong>${escapeHtml(titel)}</strong><small>${[datum, n ? `${n} ${n === 1 ? "Person" : "Personen"}` : ""].filter(Boolean).map(escapeHtml).join(" · ")}</small></span></button>${darf ? `<button type="button" class="btn btn--ghost gf-bearbeiten gruppenfoto-metadaten-edit-btn" aria-label="Bearbeiten" title="Bezeichnung, Datum und Personen bearbeiten">✏️</button>` : ""}`;
+    const img = karte.querySelector(".gf-bild");
     if (url) img.src = url;
-    div.querySelector(".gruppenfoto-personen-btn").addEventListener("click", () => openFotoPersonenModal(foto));
-    div.querySelector(".gruppenfoto-metadaten-edit-btn").addEventListener("click", () => openFotoPersonenModal(foto));
-    gruppenfotoListe.appendChild(div);
+    karte.querySelector(".gf-oeffnen").addEventListener("click", () => gruppenfotoAnsehen(foto, url));
+    karte.querySelector(".gf-bearbeiten")?.addEventListener("click", () => openFotoPersonenModal(foto));
+    gruppenfotoListe.appendChild(karte);
   }
 }
 
+// v495: Erfassung Schritt für Schritt – erst Foto wählen und zuschneiden, dann die Angaben
+const gruppenfotoFormular = document.getElementById("gruppenfoto-formular");
+const gruppenfotoWaehlen = document.getElementById("gruppenfoto-waehlen");
+let gruppenfotoBearbeitet = null;   // zugeschnittenes Bild
+function gruppenfotoErfassungZuruecksetzen() {
+  gruppenfotoDatei = null; gruppenfotoBearbeitet = null;
+  if (gruppenfotoInput) gruppenfotoInput.value = "";
+  if (gruppenfotoPreview) { gruppenfotoPreview.hidden = true; gruppenfotoPreview.removeAttribute("src"); }
+  if (gruppenfotoStatus) gruppenfotoStatus.textContent = "Kein Foto ausgewählt";
+  if (gruppenfotoTitel) gruppenfotoTitel.value = "";
+  for (const el of [gruppenfotoTag, gruppenfotoMonat, gruppenfotoJahr]) if (el) el.value = "";
+  gruppenfotoAuswahlIds.clear();
+  gruppenfotoPersonenListe?.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+  if (gruppenfotoPersonenSuche) gruppenfotoPersonenSuche.value = "";
+  fuelleGruppenfotoPersonen();
+  if (gruppenfotoFormular) gruppenfotoFormular.hidden = true;
+  if (gruppenfotoWaehlen) gruppenfotoWaehlen.hidden = false;
+}
+async function gruppenfotoZuschneiden() {
+  if (!gruppenfotoDatei) return;
+  gruppenfotoMessage.textContent = "";
+  const edited = await openPhotoEditor(gruppenfotoDatei);
+  if (!edited) { if (!gruppenfotoBearbeitet) gruppenfotoErfassungZuruecksetzen(); return; }
+  gruppenfotoBearbeitet = edited;
+  gruppenfotoPreview.src = URL.createObjectURL(edited);
+  gruppenfotoPreview.hidden = false;
+  gruppenfotoStatus.textContent = "Foto zugeschnitten ✓ – jetzt die Angaben ergänzen.";
+  if (gruppenfotoFormular) gruppenfotoFormular.hidden = false;
+  if (gruppenfotoWaehlen) gruppenfotoWaehlen.hidden = true;
+  fuelleGruppenfotoPersonen();
+}
 gruppenfotoInput?.addEventListener("change", () => {
   const file = gruppenfotoInput.files?.[0];
-  gruppenfotoDatei = file || null;
-  if (!file) { gruppenfotoPreview.hidden = true; gruppenfotoStatus.textContent = "Kein Foto ausgewählt"; return; }
-  gruppenfotoPreview.src = URL.createObjectURL(file);
-  gruppenfotoPreview.hidden = false;
-  gruppenfotoStatus.textContent = `${file.name} ausgewählt ✓`;
+  if (!file) return;
+  gruppenfotoDatei = file; gruppenfotoBearbeitet = null;
+  void gruppenfotoZuschneiden();
 });
+document.getElementById("gruppenfoto-zuschneiden")?.addEventListener("click", () => void gruppenfotoZuschneiden());
+document.getElementById("gruppenfoto-abbrechen")?.addEventListener("click", () => { gruppenfotoErfassungZuruecksetzen(); gruppenfotoMessage.textContent = ""; });
 
 gruppenfotoSpeichern?.addEventListener("click", async () => {
   gruppenfotoMessage.textContent = "";
-  if (!gruppenfotoDatei) { gruppenfotoMessage.textContent = "Bitte zuerst ein Foto auswählen."; return; }
+  if (!gruppenfotoBearbeitet) { gruppenfotoMessage.textContent = "Bitte zuerst ein Foto auswählen."; return; }
   const ids = gruppenfotoAusgewaehltePersonen();
   if (!ids.length) { gruppenfotoMessage.textContent = "Bitte mindestens eine Person auswählen."; return; }
+  const tag = gruppenfotoTag?.value ? Number(gruppenfotoTag.value) : null;
+  const monat = gruppenfotoMonat?.value ? Number(gruppenfotoMonat.value) : null;
+  const jahr = gruppenfotoJahr?.value ? Number(gruppenfotoJahr.value) : null;
+  if (tag !== null && (!monat || !jahr)) { gruppenfotoMessage.textContent = "Für einen Aufnahmetag bitte auch Monat und Jahr angeben."; return; }
+  if (monat !== null && !jahr) { gruppenfotoMessage.textContent = "Für einen Aufnahmemonat bitte auch das Jahr angeben."; return; }
   gruppenfotoSpeichern.disabled = true;
   try {
-    gruppenfotoMessage.textContent = "Foto anpassen …";
-    const edited = await openPhotoEditor(gruppenfotoDatei);
-    if (!edited) { gruppenfotoMessage.textContent = "Foto nicht übernommen."; return; }
-    const optimiert = await blobZuJPEGUnter200KB(edited);
+    const optimiert = await blobZuJPEGUnter200KB(gruppenfotoBearbeitet);
     if (!optimiert) throw new Error("Foto konnte nicht optimiert werden.");
     const path = `gruppenfotos/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
     gruppenfotoMessage.textContent = `Lade hoch … (${Math.round(optimiert.size / 1024)} KB)`;
     const { error: uploadError } = await sb.storage.from(BUCKET_FOTOS).upload(path, optimiert, { contentType: "image/jpeg", upsert: false });
     if (uploadError) throw uploadError;
-    const tag = gruppenfotoTag?.value ? Number(gruppenfotoTag.value) : null;
-    const monat = gruppenfotoMonat?.value ? Number(gruppenfotoMonat.value) : null;
-    const jahr = gruppenfotoJahr?.value ? Number(gruppenfotoJahr.value) : null;
-    if (tag !== null && (!monat || !jahr)) throw new Error("Für einen Aufnahmetag bitte auch Monat und Jahr angeben.");
-    if (monat !== null && !jahr) throw new Error("Für einen Aufnahmemonat bitte auch das Jahr angeben.");
     const { data: foto, error: insertError } = await sb.from("fotos").insert({
       personen_id: ids[0], dateipfad: path, ist_schluesselfoto: false, gruppenfoto: true,
       titel: gruppenfotoTitel?.value.trim() || null, aufnahme_tag: tag, aufnahme_monat: monat, aufnahme_jahr: jahr
@@ -1746,15 +1797,8 @@ gruppenfotoSpeichern?.addEventListener("click", async () => {
     const rows = ids.map((personen_id, index) => ({ foto_id: foto.id, personen_id, nummer: index + 1, position_x: 50, position_y: 50, position_format: "bild" }));
     const { error: linkError } = await sb.from("foto_personen").insert(rows);
     if (linkError) { await sb.storage.from(BUCKET_FOTOS).remove([path]); await sb.from("fotos").delete().eq("id", foto.id); throw linkError; }
-    gruppenfotoMessage.textContent = "Foto gespeichert ✓";
-    gruppenfotoDatei = null; gruppenfotoInput.value = ""; gruppenfotoPreview.hidden = true; gruppenfotoStatus.textContent = "Kein Foto ausgewählt";
-    if (gruppenfotoTitel) gruppenfotoTitel.value = "";
-    if (gruppenfotoTag) gruppenfotoTag.value = "";
-    if (gruppenfotoMonat) gruppenfotoMonat.value = "";
-    if (gruppenfotoJahr) gruppenfotoJahr.value = "";
-    gruppenfotoAuswahlIds.clear();
-    gruppenfotoPersonenListe.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = false; });
-    if (gruppenfotoPersonenSuche) gruppenfotoPersonenSuche.value = "";
+    gruppenfotoErfassungZuruecksetzen();
+    gruppenfotoMessage.textContent = "Foto gespeichert ✓ – jetzt die Nummern auf die Personen setzen.";
     aktualisiereGruppenfotoPersonenAnzahl();
     await ladeGruppenfotoListe();
     await openFotoPersonenModal(foto);
@@ -2469,12 +2513,12 @@ function renderGruppenfotoViewer(url, markierungen = [], foto = null) {
       name.dataset.personId = row.personen_id;
     } else {
       name.classList.add("is-unknown");
-      name.title = "Tippen, um eine Person zuzuordnen";
+      name.title = (typeof rolleDarfSchreiben !== "function" || rolleDarfSchreiben()) ? "Tippen, um eine Person zuzuordnen" : "Person noch nicht bekannt";
     }
 
     // Auf dem iPad zuverlässig über Touch/Pointer reagieren.
     // Der gesamte Legenden-Eintrag ist anklickbar, nicht nur der Text.
-    if (!row.personen_id) {
+    if (!row.personen_id && (typeof rolleDarfSchreiben !== "function" || rolleDarfSchreiben())) {
       const openChooser = (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -2516,7 +2560,7 @@ function renderGruppenfotoViewer(url, markierungen = [], foto = null) {
       };
       name.addEventListener("click", openChooser);
       legend.style.cursor = "pointer";
-    } else {
+    } else if (row.personen_id) {
       const openPerson = async (event) => {
         event.preventDefault();
         event.stopPropagation();
