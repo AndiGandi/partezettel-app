@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 491
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 493
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -475,6 +475,7 @@ async function komfortNachStart(session) {
   void flushQueueSicher();   // v436: offline gespeicherte Einträge nachsenden
   if (zugang?.vorschau) return;
   if (typeof meldungenStartPruefen === "function") void meldungenStartPruefen();   // v482
+  try { const u = new URL(location.href); if (u.searchParams.get("ziel") === "chronik") { u.searchParams.delete("ziel"); history.replaceState(null, "", u.pathname + u.search + u.hash); setTimeout(pushZielOeffnen, 400); } } catch {}   // v493
   const zugangOffen = !document.getElementById("zugang-overlay")?.hidden;
   if (zugangOffen) return;
   if (komfortUserId && !lsGet(KOMFORT.tour + komfortUserId)) { try { localStorage.setItem(VERSION_GESEHEN_KEY, String(APP_VERSION)); } catch {} einfuehrungZeigen(0); return; }
@@ -712,9 +713,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 492;   // bei jeder Version mit hochzählen
+const APP_VERSION = 493;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [493, ["🔔 Mitteilungen: Unter ⚙ Konto einschalten – jeden Montag früh kommt eine Nachricht, wenn die neue Geschichte der Woche da ist; antippen öffnet die Chronik"]],
   [492, ["💰 Geldbeträge in den Geschichten (z. B. „400 fl.“, „50 Kreuzer“) sind jetzt antippbar und zeigen gleich, was das heute ungefähr wäre", "📖 Viele neue Mundart- und Kirchenwörter im Glossar (z. B. Klosabüachli, Dararuata, Pfründe, Expositur)"]],
   [491, ["📰 Unter der Geschichte der Woche: die Geschichte der letzten Woche zum Nachlesen und – noch verschlossen 🔒 – der Titel der nächsten Woche"]],
   [490, ["🔊 Vorlesen mit Fortschrittsleiste wie bei Hörbüchern: Zeit gespielt und Restzeit, antippen oder ziehen zum Springen, ⏪ 30 / 30 ⏩", "Während des Vorlesens bleibt der Bildschirm an; beim Sperren hält es an und geht danach an derselben Stelle weiter", "Verwaltung › Geschichten: Liste zugeklappt – nur Woche und Titel, antippen zeigt alles"]],
@@ -1004,3 +1006,121 @@ async function papierkorbLaden() {
     navigator.serviceWorker.register("sw.js").then((reg) => versionsPruefungStarten(reg)).catch((e) => console.error("SW-Fehler:", e));
   }
 })();
+
+
+// ===== v493: 🔔 Mitteilungen (Web Push) – „Neue Geschichte der Woche“ am Montag früh (Paket 22 + Edge Function) =====
+const PUSH_VAPID = "BIRmm0KpSFXfhRFKlzn0gHfpmcHf_3nupkQOmnqIq9CV-XZ-Lp-LXCn8lIxgnaANZ6j--jy4IiSobvMs5FD-GzM";
+const PUSH_FUNKTION = "geschichte-mitteilung";
+const PUSH_HINWEIS_WEG = "fs-push-hinweis-weg";
+function pushB64(s) { const p = "=".repeat((4 - (s.length % 4)) % 4); const b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }
+function pushIstApp() { return window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true; }
+function pushIstApple() { const ua = navigator.userAgent || ""; return /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); }
+function pushMoeglich() { return "serviceWorker" in navigator && "PushManager" in window && typeof Notification !== "undefined"; }
+async function pushAbo() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch { return null; } }
+async function pushZustand() {
+  if (pushIstApple() && !pushIstApp()) return { art: "homescreen", text: "Auf iPhone und iPad gehen Mitteilungen nur, wenn Familienspuren als App auf dem Home-Bildschirm liegt: in Safari Teilen › „Zum Home-Bildschirm“, dann von dort öffnen." };
+  if (!pushMoeglich()) return { art: "nein", text: "Dieses Gerät oder dieser Browser kann leider keine Mitteilungen empfangen." };
+  if (Notification.permission === "denied") return { art: "verboten", text: "Mitteilungen sind für Familienspuren in den Einstellungen des Geräts ausgeschaltet. Dort unter Mitteilungen › Familienspuren erlauben." };
+  const abo = Notification.permission === "granted" ? await pushAbo() : null;
+  return abo ? { art: "ein", text: "✓ Auf diesem Gerät eingeschaltet – am Montag früh kommt die neue Geschichte.", abo } : { art: "aus", text: "Am Montag früh eine Nachricht, wenn die neue Geschichte der Woche da ist." };
+}
+async function pushStatusZeigen() {
+  const st = document.getElementById("push-status");
+  if (!st) return;
+  const z = await pushZustand();
+  st.textContent = z.text;
+  const ein = document.getElementById("push-ein"), aus = document.getElementById("push-aus"), test = document.getElementById("push-test");
+  if (ein) ein.hidden = z.art !== "aus";
+  if (aus) aus.hidden = z.art !== "ein";
+  if (test) test.hidden = z.art !== "ein";
+}
+async function pushEinschalten() {
+  const z = await pushZustand();
+  if (z.art !== "aus" && z.art !== "ein") { pushMeldung(z.text, true); await pushStatusZeigen(); return false; }
+  try {
+    const erlaubnis = await Notification.requestPermission();
+    if (erlaubnis !== "granted") { pushMeldung("Ohne Erlaubnis kann die App keine Mitteilungen schicken.", true); await pushStatusZeigen(); return false; }
+    const reg = await navigator.serviceWorker.ready;
+    const abo = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushB64(PUSH_VAPID) });
+    const j = abo.toJSON();
+    const g = typeof geraetBeschreibung === "function" ? geraetBeschreibung() : { geraet: "", browser: "" };
+    const { error } = await sb.rpc("fs_push_anmelden", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_geraet: [g.geraet, g.browser].filter(Boolean).join(" · ") });
+    if (error) throw error;
+    try { localStorage.setItem(PUSH_HINWEIS_WEG, "1"); } catch {}
+    pushMeldung("🔔 Mitteilungen sind eingeschaltet.");
+    await pushStatusZeigen();
+    document.querySelectorAll(".push-hinweis").forEach((x) => x.remove());
+    if (typeof nutzungMerken === "function") nutzungMerken("Mitteilungen eingeschaltet");
+    return true;
+  } catch (e) {
+    const t = /fs_push_anmelden|function|schema cache/i.test(e?.message || "") ? "Mitteilungen sind noch nicht eingerichtet (SQL Paket 22)." : `Einschalten ging nicht: ${e?.message || e}`;
+    pushMeldung(t, true); debugLog?.(`🔔 ${t}`); await pushStatusZeigen(); return false;
+  }
+}
+async function pushAusschalten() {
+  const abo = await pushAbo();
+  try { if (abo) { await sb.rpc("fs_push_abmelden", { p_endpoint: abo.endpoint }); await abo.unsubscribe(); } } catch {}
+  pushMeldung("Mitteilungen auf diesem Gerät ausgeschaltet.");
+  await pushStatusZeigen();
+}
+async function pushSenden(art) {
+  const { data, error } = await sb.functions.invoke(PUSH_FUNKTION, { body: { art } });
+  if (error) throw error;
+  return data || {};
+}
+function pushMeldung(t, fehler = false) {
+  const m = document.getElementById("konto-meldung");
+  if (m && !document.getElementById("konto-overlay")?.hidden) { m.textContent = t; m.classList.toggle("is-error", fehler); }
+  else if (typeof zeigeToast === "function") zeigeToast(t);
+}
+document.getElementById("push-aus")?.addEventListener("click", pushAusschalten);
+document.getElementById("push-test")?.addEventListener("click", async (e) => {
+  e.target.disabled = true;
+  try { const r = await pushSenden("test"); pushMeldung(r.gesendet ? "Testmitteilung ist unterwegs – sie sollte gleich erscheinen." : "Es wurde nichts verschickt – ist die Funktion eingerichtet?", !r.gesendet); }
+  catch (err) { pushMeldung(`Test ging nicht: ${err?.message || err} (Edge Function „${PUSH_FUNKTION}“ eingerichtet?)`, true); }
+  e.target.disabled = false;
+});
+document.addEventListener("click", (e) => {
+  if (e.target.closest?.("[data-push-einschalten]")) { e.preventDefault(); void pushEinschalten(); }
+  if (e.target.closest?.("[data-push-hinweis-weg]")) { try { localStorage.setItem(PUSH_HINWEIS_WEG, "1"); } catch {} e.target.closest(".push-hinweis")?.remove(); }
+});
+["app-user", "konto-oeffnen"].forEach((id) => document.getElementById(id)?.addEventListener("click", () => setTimeout(() => void pushStatusZeigen(), 50)));
+// Kleiner Hinweis unter der Geschichte der Woche, solange noch nicht eingeschaltet (wegklickbar)
+async function pushHinweisEinfuegen(ziel) {
+  if (!ziel || ziel.querySelector(".push-hinweis") || zugang?.vorschau) return;
+  try { if (localStorage.getItem(PUSH_HINWEIS_WEG)) return; } catch {}
+  const z = await pushZustand();
+  if (z.art !== "aus" && z.art !== "homescreen") return;
+  const p = document.createElement("p");
+  p.className = "push-hinweis";
+  p.innerHTML = z.art === "aus"
+    ? '🔔 Am Montag Bescheid bekommen, wenn die neue Geschichte da ist? <button type="button" class="btn btn--secondary" data-push-einschalten>Einschalten</button> <button type="button" class="btn btn--ghost" data-push-hinweis-weg>Nein danke</button>'
+    : '🔔 Tipp: Als App auf dem Home-Bildschirm kann dir Familienspuren am Montag Bescheid geben, wenn die neue Geschichte da ist (Safari › Teilen › „Zum Home-Bildschirm“). <button type="button" class="btn btn--ghost" data-push-hinweis-weg>Verstanden</button>';
+  ziel.appendChild(p);
+}
+new MutationObserver(() => { const k = document.querySelector("#chronik-inhalt .chr-geschichte"); if (k && !k.querySelector(".push-hinweis")) void pushHinweisEinfuegen(k); })
+  .observe(document.getElementById("chronik-inhalt") || document.body, { childList: true, subtree: true });
+// Tippen auf die Mitteilung: App öffnet die Chronik
+function pushZielOeffnen() { document.querySelector('.tab-btn[data-tab="chronik"]')?.click(); }
+navigator.serviceWorker?.addEventListener?.("message", (e) => { if (e.data?.typ === "fs-ziel") { if (typeof komfortFensterZu === "function") komfortFensterZu(); pushZielOeffnen(); } });
+// Verwaltung (Eigentümer): wer hat eingeschaltet, sofort an alle senden
+async function pushVerwaltungZeigen() {
+  const info = document.getElementById("gv-push-info");
+  if (!info || typeof sb === "undefined" || !sb) return;
+  const { data, error } = await sb.from("push_abos").select("user_id, geraet, zuletzt_ok");
+  if (error) { info.textContent = "🔔 Mitteilungen: noch nicht eingerichtet (SQL Paket 22)"; return; }
+  let namen = new Map();
+  try { const k = await sb.rpc("fs_konten_liste"); namen = new Map((k.data || []).map((x) => [x.user_id, x.anzeigename])); } catch {}
+  const pro = new Map();
+  (data || []).forEach((a) => pro.set(a.user_id, (pro.get(a.user_id) || 0) + 1));
+  info.textContent = data?.length
+    ? `🔔 Mitteilungen: ${data.length} ${data.length === 1 ? "Gerät" : "Geräte"} – ${[...pro].map(([u, n]) => `${namen.get(u) || "?"}${n > 1 ? ` (${n})` : ""}`).join(", ")}`
+    : "🔔 Mitteilungen: noch niemand eingeschaltet";
+}
+document.getElementById("gv-push-alle")?.addEventListener("click", async (e) => {
+  if (!window.confirm("Die Mitteilung zur Geschichte dieser Woche jetzt an alle angemeldeten Geräte senden?")) return;
+  e.target.disabled = true;
+  try { const r = await pushSenden("alle"); zeigeToast?.(r.geschichte ? `📣 „${r.geschichte}“ an ${r.gesendet} von ${r.geraete} Geräten gesendet` : (r.grund || "Nichts gesendet")); }
+  catch (err) { zeigeToast?.(`Senden ging nicht: ${err?.message || err}`); }
+  e.target.disabled = false;
+});

@@ -2669,3 +2669,7 @@ body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
 .geld-wort:hover, .geld-wort:focus { background: #fbf1cf; }
 .geld-blase { background: #5a4510; }
 .geld-blase strong { color: #ffe9a8; }
+
+/* v493: Mitteilungen */
+.push-hinweis { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #eef3ef; font-size: .92em; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gv-push-zeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .92em; color: #444; margin: 6px 0 10px; }

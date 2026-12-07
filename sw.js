@@ -1,4 +1,4 @@
-const CACHE_NAME = "partezettel-shell-v492";
+const CACHE_NAME = "partezettel-shell-v493";
 const LIB_CACHE = "partezettel-libs-v1";   // Bibliotheken (three.js) bleiben über App-Versionen hinweg erhalten
 const THREE_PREFIX = "https://cdn.jsdelivr.net/npm/three@0.160.0/";
 // v462: Supabase und jsPDF für den Start ohne Internet – online immer frisch vom Netz, offline aus dem Zwischenspeicher
@@ -67,4 +67,23 @@ self.addEventListener("fetch", event => {
         .catch(() => caches.match(event.request, { ignoreSearch: true }))
     );
   }
+});
+
+// v493: Mitteilungen („Neue Geschichte der Woche“) – kommen über die Edge Function geschichte-mitteilung
+self.addEventListener("push", event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { title: "Familienspuren", body: event.data ? event.data.text() : "" }; }
+  event.waitUntil(self.registration.showNotification(d.title || "Familienspuren", {
+    body: d.body || "", tag: d.tag || "familienspuren", renotify: true,
+    icon: "./icon-192.png", badge: "./icon-192.png", data: { url: d.url || "./?ziel=chronik" }
+  }));
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const ziel = new URL(event.notification.data?.url || "./?ziel=chronik", self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(fenster => {
+    const offen = fenster.find(f => f.url.startsWith(self.registration.scope));
+    if (offen) { offen.postMessage({ typ: "fs-ziel", ziel: "chronik" }); return offen.focus(); }
+    return self.clients.openWindow(ziel);
+  }));
 });

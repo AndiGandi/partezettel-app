@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 491 -->
+    <!-- Version 493 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=491">
+<link rel="stylesheet" href="style.css?v=493">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -48,6 +48,9 @@
         <h3>Meine Meldungen</h3>
         <div id="konto-meldungen" class="konto-meldungen"><p class="capture-status">Noch keine Meldungen.</p></div>
       </div>
+      <h3>🔔 Mitteilungen</h3>
+      <p class="capture-status" id="push-status">Am Montag früh eine Nachricht, wenn die neue Geschichte der Woche da ist.</p>
+      <p class="hilfe-knoepfe"><button type="button" id="push-ein" class="btn btn--primary" data-push-einschalten>🔔 Mitteilungen einschalten</button> <button type="button" id="push-test" class="btn btn--secondary" hidden>Testmitteilung schicken</button> <button type="button" id="push-aus" class="btn btn--ghost" hidden>Ausschalten</button></p>
       <h3>Weiteres</h3>
       <button type="button" id="konto-hinweise" class="btn btn--secondary">Vertraulichkeit und Hinweise ansehen</button>
       <div class="nur-eigentuemer">
@@ -117,7 +120,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 491</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 493</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -671,6 +674,7 @@
       <ul class="hilfe-liste">
         <li><strong>Als App auf den Home-Bildschirm:</strong> iPhone/iPad: in <em>Safari</em> auf Teilen, „Zum Home-Bildschirm“. Android: in <em>Chrome</em> Menü, „Zum Startbildschirm“. Öffnest du den Link aus WhatsApp, wähle zuerst „In Safari/Chrome öffnen“.</li>
         <li><strong>Erstes Laden:</strong> Beim ersten Start auf einem Gerät lädt die App einmalig die Personen und Vorschaubilder. Danach geht es schnell.</li>
+        <li><strong>🔔 Mitteilungen:</strong> Unter ⚙ Konto „Mitteilungen einschalten“ – dann kommt jeden Montag früh eine Nachricht, wenn die neue Geschichte der Woche da ist. Antippen öffnet die Chronik. Auf iPhone und iPad geht das nur, wenn Familienspuren als App auf dem Home-Bildschirm liegt.</li>
         <li><strong>Mein Konto:</strong> Tippe oben auf deinen Namen. Dort änderst du dein Passwort (mindestens 10 Zeichen), legst „Das bin ich“ fest und meldest dich ab. Hast du das Passwort vergessen, setzt es der Eigentümer neu.</li>
         <li><strong>Schönere Vorlese-Stimme:</strong> iPad/iPhone: Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch › <em>Martin</em> → „Erweitert“ laden und als Stimme wählen.</li>
       </ul>
@@ -857,6 +861,7 @@
         <button type="button" id="geschichten-einplanen" class="btn btn--secondary">📅 Vorrat einplanen</button>
         <button type="button" id="geschichten-laden" class="btn btn--secondary">⟳ Aktualisieren</button>
       </div>
+      <p class="gv-push-zeile"><span id="gv-push-info">🔔 Mitteilungen: …</span> <button type="button" id="gv-push-alle" class="btn btn--ghost">📣 Jetzt an alle senden</button></p>
       <p id="geschichten-meldung" class="form-message"></p>
       <div id="geschichten-editor" hidden></div>
       <div id="geschichten-liste"></div>
@@ -1223,18 +1228,18 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=491"></script>
+<script src="hinweise.js?v=493"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=491"></script>
-<script src="erfassung.js?v=491"></script>
-<script src="bestand.js?v=491"></script>
-<script src="person.js?v=491"></script>
-<script src="export.js?v=491"></script>
-<script src="stammbaum.js?v=491"></script>
-<script src="import.js?v=491"></script>
-<script src="komfort.js?v=491"></script>
-<script src="chronik.js?v=491"></script>
-<script src="pruefung.js?v=491"></script>
-<script src="partezettel_ki.js?v=491"></script>
+<script src="grundlagen.js?v=493"></script>
+<script src="erfassung.js?v=493"></script>
+<script src="bestand.js?v=493"></script>
+<script src="person.js?v=493"></script>
+<script src="export.js?v=493"></script>
+<script src="stammbaum.js?v=493"></script>
+<script src="import.js?v=493"></script>
+<script src="komfort.js?v=493"></script>
+<script src="chronik.js?v=493"></script>
+<script src="pruefung.js?v=493"></script>
+<script src="partezettel_ki.js?v=493"></script>
 </body>
 </html>

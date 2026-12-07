@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 491
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 493
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 491
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 493
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -612,6 +612,7 @@ function gvFrueherText(g) {   // v488: frühere Wochen (Paket 20, gezeigt_wochen
   return `schon erzählt ab ${w.map(f).join(", ")}`;
 }
 async function geschichtenVerwaltungLaden() {
+  if (typeof pushVerwaltungZeigen === "function") void pushVerwaltungZeigen();   // v493
   const ziel = document.getElementById("geschichten-liste");
   if (!ziel) return;
   ziel.innerHTML = '<p class="capture-status">Wird geladen …</p>';
