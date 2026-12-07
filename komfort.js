@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 495
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 496
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -713,9 +713,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 495;   // bei jeder Version mit hochzählen
+const APP_VERSION = 496;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [496, ["Geschichten mit neuen, packenden Überschriften – der Original-Zeitungstitel steht klein unter der Quelle"]],
   [495, ["Gruppenfoto: alle Gruppenbilder als Galerie – antippen öffnet das Foto mit Nummern und Namen, auch für Leser; ✏️ zum Bearbeiten", "Neues Gruppenfoto Schritt für Schritt: Foto auswählen, zuschneiden, dann erst Bezeichnung, Datum und Personen", "Chronik: Tagesblatt-Knopf mit dem grünen Kalenderblatt; „Neu berechnen“ entfällt – die Chronik holt Neues von selbst", "Geschichten mit vielen Geldbeträgen: nur noch die wichtigsten (höchsten) sind antippbar"]],
   [494, ["Geschichten: Die „Einordnung“ am Ende ist jetzt als heutige Erläuterung abgesetzt (grüner Kasten, andere Schrift) – so sieht man sofort, was aus der Zeitung stammt und was nicht; beim Vorlesen wird der Übergang angesagt"]],
   [493, ["🔔 Mitteilungen: Unter ⚙ Konto einschalten – jeden Montag früh kommt eine Nachricht, wenn die neue Geschichte der Woche da ist; antippen öffnet die Chronik"]],

@@ -1294,7 +1294,8 @@ async function geschichtenLaden(neu = false) {
       const spalten = "id, titel, text, zeitung, erscheinungsdatum, erscheinungsort, personen, woche_ab, reihenfolge";
       const von = isoPlusTage(heute, -42), bis = isoPlusTage(heute, 42);   // v488: nur Umgebung der laufenden Woche, das Archiv lädt eigens
       const holen = (sp) => sb.from("geschichten").select(sp).gte("woche_ab", von).lte("woche_ab", bis).order("woche_ab", { ascending: true });
-      let { data, error } = await holen(`${spalten}, geldwert`);
+      let { data, error } = await holen(`${spalten}, geldwert, originaltitel`);
+      if (error && /originaltitel/i.test(error.message)) ({ data, error } = await holen(`${spalten}, geldwert`));   // v496: Schlagzeilen-Paket noch nicht ausgeführt
       if (error && /geldwert/i.test(error.message)) ({ data, error } = await holen(spalten));   // v486: Paket 18 noch nicht ausgeführt
       await geschichteGelesenAbgleichen();
       geschichteDemnaechst = null;   // v491: Titel der nächsten Woche (Text bleibt gesperrt, Paket 21)
@@ -1334,7 +1335,8 @@ function geschichteFuerTag(iso = wienIso()) {
 function geschichteHerkunft(g) {
   const datum = g.erscheinungsdatum ? new Date(`${g.erscheinungsdatum}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
   const teile = [g.zeitung ? `Aus: ${g.zeitung}` : "", g.erscheinungsort || "", datum].filter(Boolean);
-  return teile.join(", ");
+  const orig = String(g.originaltitel || "").trim();   // v496: Schlagzeile im Titel, Zeitungstitel bleibt erhalten
+  return [teile.join(", "), orig && orig !== String(g.titel || "").trim() ? `Originaltitel: „${orig}“` : ""].filter(Boolean).join(" · ");
 }
 function geschichteTextHtml(g) {
   // Text als Absätze; die erste Nennung jeder verknüpften Person wird antippbar

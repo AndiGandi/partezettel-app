@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 495
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 496
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 495
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 496
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -735,6 +735,7 @@ async function gvInfo(g) {
   const f = komfortFenster(`<h3>ℹ️ ${escapeHtml(g.titel)}</h3>
     <table class="gv-infoblatt"><tbody>
       ${zeile("Quelle", `${escapeHtml([g.zeitung, g.erscheinungsort].filter(Boolean).join(", ") || "–")}${g.erscheinungsdatum ? `, ${gvZeit(g.erscheinungsdatum)}` : ""}${link ? ` · <a href="${escapeHtml(link)}" target="_blank" rel="noopener">ANNO ↗</a>` : ""}`)}
+      ${zeile("Originaltitel", g.originaltitel && g.originaltitel !== g.titel ? `„${escapeHtml(g.originaltitel)}“` : "")}
       ${zeile("Aufgenommen", gvZeit(auf))}
       ${zeile("Geändert", geaendert && geaendert !== auf ? gvZeit(geaendert) : "")}
       ${zeile("Gezeigt", [escapeHtml(s.text), escapeHtml(gvFrueherText(g))].filter(Boolean).join("<br>"))}
