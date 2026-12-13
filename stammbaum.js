@@ -1,5 +1,5 @@
 // Familienspuren – Stammbaum: Ansichten, Verwandtschaft (Gebirge), Cousins, Lücken & Inseln, Plausibilität, 3D
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 498
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 499
 
 // ===================== Stammbaum v31 =====================
 let treeZoom = 1;
@@ -2105,16 +2105,43 @@ function treeLueckenAnalyse(beziehungen, notizen) {
     const vor = tokens(p.vorname), nach = tokens(p.nachname || p.Ledigenname || p.ledigenname);
     return vor.length && nach.length && vor.join("").length >= 3 ? { id: p.id, folge: [...vor, ...nach] } : null;
   }).filter(Boolean);
+  // v499: je Notiz und Name nur EIN Hinweis; kürzere Namen innerhalb eines längeren Treffers zählen nicht;
+  // als Kandidaten nur Personen mit plausiblen Lebensdaten (höchstens 40 Jahre Unterschied) und ein Vorschlag, was zu tun ist
+  const jahrVon = (q) => Number(String(q?.geburtsdatum || q?.geburtsjahr || "").slice(0, 4)) || null;
+  const nachFolge = new Map();
+  for (const n of namen) { const k = n.folge.join(" "); if (!nachFolge.has(k)) nachFolge.set(k, { folge: n.folge, ids: [] }); nachFolge.get(k).ids.push(n.id); }
+  const folgen = [...nachFolge.values()].sort((x, y) => y.folge.length - x.folge.length);
+  const ARTEN = [
+    { art: "ehe", re: /(⚭|verh(eiratet|\.)|\behe\b|gatt|witwe|witwer|heirat)/i },
+    { art: "eltern", re: /(sohn|tochter|kind)\s+(des|der|von)|\b(vater|mutter|eltern)\b/i },
+    { art: "kind", re: /\b(sohn|tochter|kinder?)\s*:?\s*$/i }
+  ];
   const hinweise = [];
   for (const p of personen) {
     const text = notizen.get(p.id);
     if (!text) continue;
     const tk = tokens(text);
-    for (const n of namen) {
-      if (n.id === p.id || gruppeVon.get(n.id) === gruppeVon.get(p.id)) continue;
-      for (let i = 0; i + n.folge.length <= tk.length; i++) {
-        if (n.folge.every((w, j) => tk[i + j] === w)) { hinweise.push({ von: p.id, nennt: n.id }); break; }
+    const belegt = new Set();
+    for (const f of folgen) {
+      let pos = -1;
+      for (let i = 0; i + f.folge.length <= tk.length; i++) {
+        if ([...Array(f.folge.length).keys()].some((j) => belegt.has(i + j))) continue;
+        if (f.folge.every((w, j) => tk[i + j] === w)) { pos = i; break; }
       }
+      if (pos < 0) continue;
+      for (let j = 0; j < f.folge.length; j++) belegt.add(pos + j);
+      const fremd = f.ids.filter((id) => id !== p.id && gruppeVon.get(id) !== gruppeVon.get(p.id));
+      if (!fremd.length) continue;   // alle Namensträger sind schon mit ihr/ihm verbunden
+      const jp = jahrVon(p);
+      const passend = fremd.filter((id) => { const jc = jahrVon(byId.get(id)); return !jp || !jc || Math.abs(jp - jc) <= 40; });
+      // Art der Beziehung aus den Worten direkt vor dem Namen (z. B. „⚭ Franz Josef Mangeng“)
+      const vorText = String(text).split(/\n/).find((z) => f.folge.every((w) => tokens(z).includes(w))) || "";
+      const ersterName = String(byId.get(f.ids[0])?.vorname || "").split(/\s+/)[0].toLowerCase();
+      const stelle = ersterName ? vorText.toLowerCase().indexOf(ersterName) : -1;
+      const vor = (stelle >= 0 ? vorText.slice(0, stelle) : vorText).slice(-40);
+      const art = (ARTEN.find((x) => x.re.test(vor)) || {}).art || "";
+      hinweise.push({ von: p.id, name: f.folge.join(" "), anzeige: byId.get(f.ids[0]) ? `${byId.get(f.ids[0]).vorname} ${byId.get(f.ids[0]).nachname || byId.get(f.ids[0]).Ledigenname || ""}`.trim() : f.folge.join(" "),
+        gesamt: f.ids.length, kandidaten: passend, art, nennt: passend.length === 1 ? passend[0] : null });
     }
   }
   const hatKinder = (id) => (kinder.get(id)?.size || 0) > 0;
@@ -2128,6 +2155,29 @@ function treeLueckenAnalyse(beziehungen, notizen) {
   };
 }
 
+// v499: ein Hinweis je Name – mit Anzahl, passenden Kandidaten und einem Vorschlag
+function treeLueckenHinweisHtml(h, byId, nameKnopf) {
+  const artText = { ehe: "Ehepartner", eltern: "Elternteil", kind: "Kind" }[h.art] || "";
+  const n = h.kandidaten.length;
+  const kopf = `Hinweis: Notiz nennt <strong>${escTree(h.anzeige)}</strong>${artText ? ` <span class="tree-luecken__art">(${artText})</span>` : ""}`;
+  const zahl = h.gesamt > 1 ? ` · ${h.gesamt} Personen mit diesem Namen im Bestand${n !== h.gesamt ? `, ${n ? `${n} passen vom Alter` : "keine passt vom Alter"}` : ""}` : "";
+  const kandidat = (id) => {
+    const j = treeYearsText(byId.get(id)) || "";
+    const verh = h.art === "ehe" && (treePartnerVon(id) || []).length ? "schon verheiratet" : "";
+    return `<span class="tree-luecken__kandidat">${nameKnopf(id)}${j || verh ? ` <span class="tree-cousins__years">${escTree([j, verh].filter(Boolean).join(" · "))}</span>` : ""}</span>`;
+  };
+  const verheiratet = (id) => h.art === "ehe" && (treePartnerVon(id) || []).length ? 1 : 0;
+  const reihe = [...h.kandidaten].sort((x, y) => verheiratet(x) - verheiratet(y));   // noch freie zuerst
+  const knoepfe = n ? `<span class="tree-luecken__kandidaten">${reihe.slice(0, 6).map(kandidat).join("")}${n > 6 ? `<span class="tree-luecken__mehr">+ ${n - 6} weitere</span>` : ""}</span>` : "";
+  const wie = { ehe: "in der Personenansicht unter „Partner“ verbinden", eltern: "als Eltern eintragen (Personenansicht › Eltern)", kind: "als Kind eintragen (Personenansicht › Kinder)" }[h.art] || "über die Personenansicht passend verbinden";
+  const tipp = n === 0
+    ? `Im Bestand gibt es niemanden mit passenden Lebensdaten. Vorschlag: ${artText ? `den ${artText} ` : "die Person "}neu anlegen und ${wie}; vorher in der genannten Quelle Geburtsjahr und Ort nachsehen.`
+    : n === 1
+      ? `Wahrscheinlich ist das ${escTree(treePersonLabel(h.kandidaten[0]))}. Vorschlag: in der Quelle prüfen und dann ${wie}.`
+      : `Mehrere kommen in Frage. Vorschlag: in der genannten Quelle (z. B. Sippenbuch-Nummer, Kirchenbuch) Geburtsdatum oder Hausnummer nachsehen, den richtigen auswählen und ${wie}.`;
+  return `<span class="tree-luecken__hinweis">${kopf}${escTree(zahl)}${knoepfe}<span class="tree-luecken__tipp">💡 ${tipp}</span></span>`;
+}
+
 function treeLueckenRender(analyse) {
   const ziel = document.getElementById("tree-luecken-result");
   if (!ziel) return;
@@ -2138,7 +2188,7 @@ function treeLueckenRender(analyse) {
     const p = byId.get(id);
     const v = mitVerbindungen ? (verbindungen.get(id) || []) : [];
     const verbText = v.map((x) => `<span class="tree-luecken__verb">${escTree(x.text)} ${nameKnopf(x.mit)}</span>`).join("");
-    const hin = hinweise.filter((h) => h.von === id).map((h) => `<span class="tree-luecken__hinweis">Hinweis: Notiz nennt ${nameKnopf(h.nennt)}</span>`).join("")
+    const hin = hinweise.filter((h) => h.von === id).map((h) => treeLueckenHinweisHtml(h, byId, nameKnopf)).join("")
       + hinweise.filter((h) => h.nennt === id).map((h) => `<span class="tree-luecken__hinweis">Hinweis: genannt in der Notiz von ${nameKnopf(h.von)}</span>`).join("");
     return `<li>${nameKnopf(id)}${jahre(p)}${verbText || hin ? `<div class="tree-luecken__zeilen">${verbText}${hin}</div>` : ""}</li>`;
   };
@@ -3139,7 +3189,7 @@ async function renderBaum3D(rootId) {
   try {
     if (!treeModul3D) {
       stage.innerHTML = '<div class="tree-empty">3D-Ansicht wird geladen …</div>';
-      treeModul3D = await import("./tree3d.js?v=498");
+      treeModul3D = await import("./tree3d.js?v=499");
     }
     if (lauf !== tree3dLadeLauf || treeViewMode !== "tree3d") return;
     await treeModul3D.baumZeigen(stage, { rootId, gens, knoten, titel }, {

@@ -2718,3 +2718,10 @@ body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
 .tb-namenstag-liste ul { margin: .4rem 0 0; padding-left: 1.1rem; columns: 2 220px; column-gap: 1.5rem; }
 .tb-namenstag-liste li { break-inside: avoid; margin: .1rem 0; }
 div.tb-namenstag > p { margin: 0; }
+
+/* v499: Lücken & Inseln – ein Hinweis je Name mit Vorschlag */
+.tree-luecken__hinweis { display: block; margin: .25rem 0 .35rem; }
+.tree-luecken__art { font-style: italic; }
+.tree-luecken__kandidaten { display: flex; flex-wrap: wrap; gap: .15rem .6rem; margin: .2rem 0; }
+.tree-luecken__mehr { font-size: .85rem; color: var(--ink-soft); }
+.tree-luecken__tipp { display: block; margin-top: .15rem; padding: .35rem .55rem; border-radius: 8px; background: #f6f1e4; color: #5c4a22; font-size: .9rem; line-height: 1.4; }
