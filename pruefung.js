@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 499
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 500
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 499
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 500
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -1275,4 +1275,135 @@ document.getElementById("tab-verlauf")?.addEventListener("change", async (e) => 
   const k = kontenListe.find((x) => x.user_id === sel.closest(".konto-karte")?.dataset.konto);
   if (!k || sel.value === k.rolle) return;
   await kontoSetzen(k, { rolle: sel.value }, `${k.anzeigename} ist jetzt ${KONTO_ROLLE_TEXT[sel.value]} – gilt beim nächsten Öffnen der App.`);
+});
+
+/* ===================== v500: Kirchenbuch-Statistik (Verwaltung, nur Eigentümer) ===================== */
+// Stand heute aus personen/familien/Trauungsbuch-Quellen, Verlauf rückwärts aus dem Änderungsprotokoll.
+const KB_STAT_ARTEN = [
+  { key: "T", feld: "taufbuch_link", name: "Taufbuch", farbe: "#174f3b" },
+  { key: "Tr", feld: "trauungsbuch_link", name: "Trauungsbuch", farbe: "#b7791f" },
+  { key: "S", feld: "sterbebuch_link", name: "Sterbebuch", farbe: "#6b4f8a" }
+];
+const kbGesetzt = (v) => v !== null && v !== undefined && String(v).trim() !== "";
+async function kbStatistikLaden() {
+  const box = document.getElementById("kb-stat"), meld = document.getElementById("kb-stat-meldung");
+  if (!box || typeof rolleIstEigentuemer === "function" && !rolleIstEigentuemer()) return;
+  meld.textContent = "Wird berechnet …"; box.innerHTML = "";
+  try {
+    const [pe, fa, tq, pr] = await Promise.all([
+      alleZeilenLaden(() => sb.from("personen").select("id, taufbuch_link, sterbebuch_link, trauungsbuch_link, sterbedatum, sterbejahr").order("id")),
+      alleZeilenLaden(() => sb.from("familien").select("id, partner_a_id, partner_b_id, familientyp").order("id")),
+      alleZeilenLaden(() => sb.from("familien_trauungsbuch_quellen").select("familie_id, trauungsbuch_link").order("familie_id")),
+      alleZeilenLaden(() => sb.from("aenderungsprotokoll").select("id, zeitpunkt, benutzer, tabelle, aktion, aenderungen")
+        .in("tabelle", ["personen", "familien_trauungsbuch_quellen"])
+        .or("aenderungen->>taufbuch_link.not.is.null,aenderungen->>sterbebuch_link.not.is.null,aenderungen->>trauungsbuch_link.not.is.null")
+        .order("id"))
+    ]);
+    if (pe.error || fa.error) throw pe.error || fa.error;
+    const stand = kbStandBerechnen(pe.data || [], fa.data || [], tq.error ? [] : tq.data || []);
+    const verlauf = pr.error ? null : kbVerlaufBerechnen(pr.data || [], stand.zaehler);
+    box.innerHTML = kbStatistikHtml(stand, verlauf);
+    meld.textContent = pr.error ? "Der Verlauf ist nicht verfügbar (Änderungsprotokoll nicht lesbar)." : "";
+  } catch (e) { meld.textContent = `Fehler: ${e.message || e}`; }
+}
+function kbStandBerechnen(personen, familien, quellen) {
+  const P = new Map(personen.map((p) => [p.id, p]));
+  const mitQuelle = new Set(quellen.filter((q) => kbGesetzt(q.trauungsbuch_link)).map((q) => q.familie_id));
+  const ehen = familien.filter((f) => f.partner_a_id && f.partner_b_id && String(f.familientyp || "") !== "Eltern");
+  const eheMitTr = ehen.filter((f) => mitQuelle.has(f.id) || kbGesetzt(P.get(f.partner_a_id)?.trauungsbuch_link) || kbGesetzt(P.get(f.partner_b_id)?.trauungsbuch_link));
+  const tot = personen.filter((p) => p.sterbedatum || p.sterbejahr);
+  const ehenVon = new Map(), trVon = new Map();
+  for (const f of ehen) for (const id of [f.partner_a_id, f.partner_b_id]) {
+    ehenVon.set(id, (ehenVon.get(id) || 0) + 1);
+    if (mitQuelle.has(f.id)) trVon.set(id, true);
+  }
+  const vollstaendig = personen.filter((p) => {
+    const T = kbGesetzt(p.taufbuch_link), S = kbGesetzt(p.sterbebuch_link), istTot = !!(p.sterbedatum || p.sterbejahr);
+    const Tr = trVon.get(p.id) || kbGesetzt(p.trauungsbuch_link);
+    return T && (!ehenVon.get(p.id) || Tr) && (!istTot || S);
+  }).length;
+  return {
+    personen: personen.length, T: personen.filter((p) => kbGesetzt(p.taufbuch_link)).length,
+    ehen: ehen.length, Tr: eheMitTr.length, tot: tot.length, S: tot.filter((p) => kbGesetzt(p.sterbebuch_link)).length, vollstaendig,
+    // Zähler in derselben Einheit wie das Protokoll (Einträge): für den Verlauf
+    zaehler: { T: personen.filter((p) => kbGesetzt(p.taufbuch_link)).length, S: personen.filter((p) => kbGesetzt(p.sterbebuch_link)).length,
+      Tr: quellen.filter((q) => kbGesetzt(q.trauungsbuch_link)).length + personen.filter((p) => kbGesetzt(p.trauungsbuch_link)).length }
+  };
+}
+// Jede Protokollzeile → Änderung je Art (+1 Link dazu, −1 Link weg)
+function kbProtokollDelta(e) {
+  const d = e.aenderungen || {}, out = { T: 0, Tr: 0, S: 0 };
+  for (const a of KB_STAT_ARTEN) {
+    if (!(a.feld in d)) continue;
+    if (e.aktion === "aendern") { const w = d[a.feld] || {}; out[a.key] += (kbGesetzt(w.neu) ? 1 : 0) - (kbGesetzt(w.alt) ? 1 : 0); }
+    else if (e.aktion === "einfuegen") out[a.key] += kbGesetzt(d[a.feld]) ? 1 : 0;
+    else if (e.aktion === "loeschen") out[a.key] -= kbGesetzt(d[a.feld]) ? 1 : 0;
+  }
+  return out;
+}
+function kbTag(iso) { const t = new Date(iso); return new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function kbVerlaufBerechnen(protokoll, zaehler) {
+  if (!protokoll.length) return { tage: [], wochen: [], start: null };
+  const proTag = new Map(), proWoche = new Map();
+  const wocheVon = (tag) => { const d = new Date(`${tag}T12:00:00Z`); const wt = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - wt); return d.toISOString().slice(0, 10); };
+  for (const e of protokoll) {
+    const dl = kbProtokollDelta(e); if (!dl.T && !dl.Tr && !dl.S) continue;
+    const tag = kbTag(e.zeitpunkt);
+    const t = proTag.get(tag) || { T: 0, Tr: 0, S: 0 }; for (const k of ["T", "Tr", "S"]) t[k] += dl[k]; proTag.set(tag, t);
+    const w = wocheVon(tag), wo = proWoche.get(w) || { woche: w, T: 0, Tr: 0, S: 0, wer: new Map() };
+    for (const k of ["T", "Tr", "S"]) wo[k] += dl[k];
+    const sum = dl.T + dl.Tr + dl.S; if (sum > 0) wo.wer.set(e.benutzer || "?", (wo.wer.get(e.benutzer || "?") || 0) + sum);
+    proWoche.set(w, wo);
+  }
+  const start = kbTag(protokoll[0].zeitpunkt), heute = kbTag(new Date().toISOString());
+  // rückwärts vom heutigen Stand: Wert am Ende eines Tages = heute − alle Änderungen danach
+  const tage = [];
+  for (let d = new Date(`${start}T12:00:00Z`); d.toISOString().slice(0, 10) <= heute; d.setUTCDate(d.getUTCDate() + 1)) tage.push(d.toISOString().slice(0, 10));
+  const werte = new Map(); const lauf = { ...zaehler };
+  for (let i = tage.length - 1; i >= 0; i--) {
+    werte.set(tage[i], { ...lauf });
+    const dl = proTag.get(tage[i]); if (dl) for (const k of ["T", "Tr", "S"]) lauf[k] -= dl[k];
+  }
+  return { start, tage: tage.map((t) => ({ tag: t, ...werte.get(t) })), wochen: [...proWoche.values()].sort((a, b) => b.woche.localeCompare(a.woche)) };
+}
+function kbStatistikHtml(s, v) {
+  const pz = (a, b) => b ? ` <small>(${Math.round(100 * a / b)} %)</small>` : "";
+  const kachel = (zahl, von, text, filter, farbe) => `<button type="button" class="kb-kachel" data-kb-filter="${filter}" style="--kb-farbe:${farbe}" title="Im Bestand zeigen, wem er noch fehlt"><b>${chrZahlP(zahl)}</b><span>von ${chrZahlP(von)}${pz(zahl, von)}</span><em>${text}</em></button>`;
+  let h = `<div class="kb-kacheln">
+    ${kachel(s.T, s.personen, "Personen mit Taufbuch", "kb:T", KB_STAT_ARTEN[0].farbe)}
+    ${kachel(s.Tr, s.ehen, "Ehen mit Trauungsbuch", "kb:Tr", KB_STAT_ARTEN[1].farbe)}
+    ${kachel(s.S, s.tot, "Verstorbene mit Sterbebuch", "kb:S", KB_STAT_ARTEN[2].farbe)}
+    ${kachel(s.vollstaendig, s.personen, "Personen vollständig belegt", "kb:alle", "#2b2a28")}
+  </div><p class="capture-status">Antippen öffnet den Bestand mit allen, bei denen dieser Link noch fehlt (bzw. bei „vollständig“ alle vollständigen).</p>`;
+  if (!v) return h;
+  if (!v.tage.length) return h + `<p class="capture-status">Im Änderungsprotokoll gibt es noch keine Kirchenbuch-Änderungen.</p>`;
+  h += `<h4 class="kb-titel">Verlauf seit ${new Date(`${v.start}T12:00:00`).toLocaleDateString("de-AT")}</h4>${kbKurveSvg(v.tage)}
+    <p class="kb-legende">${KB_STAT_ARTEN.map((a) => `<span><i style="background:${a.farbe}"></i>${a.name}</span>`).join("")}<span class="tb-klein">Anzahl eingetragener Links am Ende jedes Tages</span></p>`;
+  const wer = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([n, z]) => `${chrEscP(n)} ${z}`).join(", ");
+  const sig = (n) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "–";
+  h += `<h4 class="kb-titel">Je Woche</h4><table class="kb-tabelle"><thead><tr><th>Woche ab</th><th>Taufbuch</th><th>Trauung</th><th>Sterbebuch</th><th>Eingetragen von</th></tr></thead><tbody>${v.wochen.slice(0, 12).map((w) =>
+    `<tr><td>${new Date(`${w.woche}T12:00:00`).toLocaleDateString("de-AT", { day: "numeric", month: "short", year: "numeric" })}</td><td>${sig(w.T)}</td><td>${sig(w.Tr)}</td><td>${sig(w.S)}</td><td>${wer(w.wer)}</td></tr>`).join("")}</tbody></table>`;
+  return h;
+}
+function chrZahlP(n) { return typeof chrZahl === "function" ? chrZahl(n) : String(n); }
+function chrEscP(t) { return typeof escapeHtml === "function" ? escapeHtml(t) : String(t); }
+function kbKurveSvg(tage) {
+  const W = 640, H = 200, L = 44, R = 8, O = 10, U = 24;
+  const max = Math.max(1, ...tage.flatMap((t) => [t.T, t.Tr, t.S]));
+  const x = (i) => L + (tage.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (tage.length - 1));
+  const y = (v) => O + (H - O - U) * (1 - v / max);
+  const linie = (k, farbe) => `<polyline fill="none" stroke="${farbe}" stroke-width="2" stroke-linejoin="round" points="${tage.map((t, i) => `${x(i).toFixed(1)},${y(Math.max(0, t[k])).toFixed(1)}`).join(" ")}"/>`;
+  const raster = [0, 0.5, 1].map((f) => { const v = Math.round(max * f); return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e4ddd0"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`; }).join("");
+  const datum = (t) => new Date(`${t}T12:00:00`).toLocaleDateString("de-AT", { day: "numeric", month: "short" });
+  const achse = `<text x="${L}" y="${H - 6}">${datum(tage[0].tag)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${datum(tage[tage.length - 1].tag)}</text>`;
+  const ende = tage[tage.length - 1];
+  const punkte = KB_STAT_ARTEN.map((a) => `<circle cx="${x(tage.length - 1)}" cy="${y(ende[a.key])}" r="3.5" fill="${a.farbe}"><title>${a.name}: ${ende[a.key]}</title></circle>`).join("");
+  return `<svg class="kb-kurve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf der Kirchenbuch-Links">${raster}${KB_STAT_ARTEN.map((a) => linie(a.key, a.farbe)).join("")}${punkte}${achse}</svg>`;
+}
+document.getElementById("kb-stat-laden")?.addEventListener("click", () => void kbStatistikLaden());
+document.getElementById("kb-stat")?.addEventListener("click", (e) => {
+  const k = e.target.closest("[data-kb-filter]"); if (!k) return;
+  const sel = document.getElementById("personen-pruef-filter"); if (!sel) return;
+  document.querySelector('.tab-btn[data-tab="liste"]')?.click();
+  sel.value = k.dataset.kbFilter; sel.dispatchEvent(new Event("change", { bubbles: true }));
 });

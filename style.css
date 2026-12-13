@@ -2725,3 +2725,18 @@ div.tb-namenstag > p { margin: 0; }
 .tree-luecken__kandidaten { display: flex; flex-wrap: wrap; gap: .15rem .6rem; margin: .2rem 0; }
 .tree-luecken__mehr { font-size: .85rem; color: var(--ink-soft); }
 .tree-luecken__tipp { display: block; margin-top: .15rem; padding: .35rem .55rem; border-radius: 8px; background: #f6f1e4; color: #5c4a22; font-size: .9rem; line-height: 1.4; }
+
+/* v500: Kirchenbuch-Statistik */
+.kb-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .6rem; margin: .4rem 0; }
+.kb-kachel { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; padding: .7rem .8rem; border: 1px solid var(--line); border-left: 5px solid var(--kb-farbe, #174f3b); border-radius: 10px; background: #fff; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.kb-kachel b { font-size: 1.6rem; color: var(--kb-farbe, #174f3b); font-family: Georgia, serif; font-weight: 400; }
+.kb-kachel span { font-size: .88rem; color: var(--ink-soft); }
+.kb-kachel em { font-style: normal; font-size: .92rem; }
+.kb-titel { margin: 1rem 0 .3rem; font-family: Georgia, serif; font-weight: 400; color: #174f3b; }
+.kb-kurve { width: 100%; max-width: 720px; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.kb-kurve text { font-size: 11px; fill: #7a7468; font-family: -apple-system, system-ui, sans-serif; }
+.kb-legende { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: center; font-size: .88rem; margin: .3rem 0; }
+.kb-legende i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: .35rem; vertical-align: middle; }
+.kb-tabelle { width: 100%; border-collapse: collapse; font-size: .9rem; background: #fff; }
+.kb-tabelle th, .kb-tabelle td { padding: .35rem .5rem; border-bottom: 1px solid var(--line); text-align: left; }
+.kb-tabelle th { font-weight: 600; color: var(--ink-soft); font-size: .82rem; }

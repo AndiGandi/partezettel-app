@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 499
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 500
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -717,9 +717,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 499;   // bei jeder Version mit hochzählen
+const APP_VERSION = 500;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [500, ["Verwaltung › 📖 Kirchenbücher (nur Eigentümer): wie viele Personen und Ehen schon Tauf-, Trauungs- und Sterbebuch-Links haben, Verlauf als Kurve und je Woche mit „eingetragen von“ – Zahl antippen öffnet die Liste im Bestand"]],
   [499, ["Lücken & Inseln: Nennt eine Notiz einen Namen, steht nur noch ein Hinweis da – mit Anzahl, den vom Alter passenden Personen (mit Lebensjahren, „schon verheiratet“) und einem 💡 Vorschlag, was zu tun ist"]],
   [498, ["Chronik: eine Geschichte, die du schon gelesen hast, steht zugeklappt da – antippen klappt sie auf", "Namenstag in Chronik und Tagesblatt: antippen zeigt, wer im Bestand heute Namenstag hat"]],
   [497, ["Mehrfach verwandt: „Verwandtschaft ermitteln“ zeigt alle Linien (z. B. Cousin 2. und 3. Grades) – antippen wechselt das Gebirge; in der Personenansicht steht „🔗 mehrfach verwandt“"]],
