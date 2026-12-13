@@ -2710,3 +2710,11 @@ body:not(.rolle-eigentuemer) .nur-eigentuemer { display: none !important; }
 .tree-linie__nr { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
 .tree-linie small { font-size: .82rem; color: var(--ink-soft); line-height: 1.35; }
 .pv-mehrfach { font-size: .9rem; color: #174f3b; }
+
+/* v498: gelesene Geschichte in der Chronik zugeklappt; Namenstag mit Personen aus dem Bestand */
+.geschichte-gelesen { display: block; margin-top: .15rem; font-size: .82rem; font-weight: 400; color: var(--ink-soft); }
+.tb-namenstag-liste { margin: .2rem 0 .4rem 1.9rem; }
+.tb-namenstag-liste summary { cursor: pointer; color: #174f3b; font-size: .95rem; }
+.tb-namenstag-liste ul { margin: .4rem 0 0; padding-left: 1.1rem; columns: 2 220px; column-gap: 1.5rem; }
+.tb-namenstag-liste li { break-inside: avoid; margin: .1rem 0; }
+div.tb-namenstag > p { margin: 0; }

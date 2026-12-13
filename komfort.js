@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 497
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 498
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -717,9 +717,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 497;   // bei jeder Version mit hochzählen
+const APP_VERSION = 498;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [498, ["Chronik: eine Geschichte, die du schon gelesen hast, steht zugeklappt da – antippen klappt sie auf", "Namenstag in Chronik und Tagesblatt: antippen zeigt, wer im Bestand heute Namenstag hat"]],
   [497, ["Mehrfach verwandt: „Verwandtschaft ermitteln“ zeigt alle Linien (z. B. Cousin 2. und 3. Grades) – antippen wechselt das Gebirge; in der Personenansicht steht „🔗 mehrfach verwandt“"]],
   [496, ["Geschichten mit neuen, packenden Überschriften – der Original-Zeitungstitel steht klein unter der Quelle"]],
   [495, ["Gruppenfoto: alle Gruppenbilder als Galerie – antippen öffnet das Foto mit Nummern und Namen, auch für Leser; ✏️ zum Bearbeiten", "Neues Gruppenfoto Schritt für Schritt: Foto auswählen, zuschneiden, dann erst Bezeichnung, Datum und Personen", "Chronik: Tagesblatt-Knopf mit dem grünen Kalenderblatt; „Neu berechnen“ entfällt – die Chronik holt Neues von selbst", "Geschichten mit vielen Geldbeträgen: nur noch die wichtigsten (höchsten) sind antippbar"]],

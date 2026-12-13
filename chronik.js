@@ -412,6 +412,7 @@ function chronikAuswerten(d) {
   for (const f of ehen) if (tag(f.beginn)) r.heute.push({ art: "geheiratet", p: P.get(f.partner_a_id), p2: P.get(f.partner_b_id), jahr: chrJahr(f.beginn) });
   r.heute.sort((a, b) => a.jahr - b.jahr);
   r.heuteText = heute.toLocaleDateString("de-AT", { day: "numeric", month: "long" });
+  try { const t = tagesMonatTag(); const nt = namenstagFuer(t.md); r.namenstag = nt ? { ...nt, traeger: namenstagTraeger(d.personen, nt) } : null; } catch { r.namenstag = null; }   // v498
 
   // 10 · Schicksalsschläge (v394): Familien mit vielen Todesfällen in kurzer Zeit – wird bei jeder Berechnung neu ermittelt
   {
@@ -501,9 +502,9 @@ function chronikRendern(r, ziel) {
   const monatsNamen = ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   const maxMonat = Math.max(...r.sterbeMonate, 1);
   const html = [
-    r.geschichte ? karte("📰 Geschichte der Woche", geschichteHtml(r.geschichte, { offen: true, ohneTitel: true }) + geschichteWochenLeisteHtml() + ARCHIV_KNOPF, "chr-breit chr-geschichte")
+    r.geschichte ? karte("📰 Geschichte der Woche", geschichteHtml(r.geschichte, { offen: !geschichteIstGelesen(r.geschichte.id), ohneTitel: true, gelesenMarke: true }) + geschichteWochenLeisteHtml() + ARCHIV_KNOPF, "chr-breit chr-geschichte")
       : karte("📰 Geschichten", `<p class="chr-leer">Diese Woche gibt es keine neue Geschichte.</p>${geschichteWochenLeisteHtml()}${ARCHIV_KNOPF}`, "chr-breit chr-geschichte"),   // v476 / v488 / v491
-    karte("📅 Heute vor … Jahren", `<p class="chr-sub">${chrEsc(r.heuteText)}</p>` + (() => { try { const t = tagesMonatTag(); return kirchenZeileHtml(kirchenjahrTag(t.jahr, t.monat, t.tag)) + mondZeileHtml(MOND.tag(t.jahr, t.monat, t.tag), MOND.ereignisse(t.jahr, t.monat, t.tag)) + namenstagZeileHtml(namenstagFuer(t.md)); } catch { return ""; } })() + (r.heute.length ? `<ul class="heute-liste tb-liste">${r.heute.map((x) => `<li><span class="tb-icon" aria-hidden="true">${x.art === "geheiratet" ? "💍" : x.art === "geboren" ? "🎂" : "🕯️"}</span><span><b>${x.jahr}</b> · vor ${new Date().getFullYear() - x.jahr} Jahren ${x.art === "geheiratet" ? `heirateten ${chrLink(x.p)} und ${chrLink(x.p2)}` : `${x.art === "geboren" ? "wurde" : "starb"} ${chrLink(x.p)}${x.art === "geboren" ? " geboren" : ""}`}</span></li>`).join("")}</ul>` : `<p class="chr-leer">Heute gibt es im Bestand keinen Geburts-, Todes- oder Hochzeitstag.</p>`), "chr-breit"),
+    karte("📅 Heute vor … Jahren", `<p class="chr-sub">${chrEsc(r.heuteText)}</p>` + (() => { try { const t = tagesMonatTag(); return kirchenZeileHtml(kirchenjahrTag(t.jahr, t.monat, t.tag)) + mondZeileHtml(MOND.tag(t.jahr, t.monat, t.tag), MOND.ereignisse(t.jahr, t.monat, t.tag)) + namenstagZeileHtml(r.namenstag || namenstagFuer(t.md)); } catch { return ""; } })() + (r.heute.length ? `<ul class="heute-liste tb-liste">${r.heute.map((x) => `<li><span class="tb-icon" aria-hidden="true">${x.art === "geheiratet" ? "💍" : x.art === "geboren" ? "🎂" : "🕯️"}</span><span><b>${x.jahr}</b> · vor ${new Date().getFullYear() - x.jahr} Jahren ${x.art === "geheiratet" ? `heirateten ${chrLink(x.p)} und ${chrLink(x.p2)}` : `${x.art === "geboren" ? "wurde" : "starb"} ${chrLink(x.p)}${x.art === "geboren" ? " geboren" : ""}`}</span></li>`).join("")}</ul>` : `<p class="chr-leer">Heute gibt es im Bestand keinen Geburts-, Todes- oder Hochzeitstag.</p>`), "chr-breit"),
     karte("🔢 Zahlen", `<div class="chr-zahlen">
       <div><b>${chrZahl(z.personen)}</b><span>Personen</span></div>
       <div><b>${chrZahl(z.ehen)}</b><span>Ehen</span></div>
@@ -568,7 +569,7 @@ async function zeigeChronik(neu = false) {
   if (!ziel) return;
   chronikTagesblattKnopf();
   if (!neu && chronikCache?.geladen && Date.now() - chronikCache.geladen.getTime() > CHRONIK_FRISCH_MS) neu = true;   // v495
-  const zeichenSchluessel = () => `${chronikStand}|${datenStand}|${new Date().toDateString()}|${typeof zugang !== "undefined" ? zugang?.rolle : ""}`;
+  const zeichenSchluessel = () => `${chronikStand}|${datenStand}|${new Date().toDateString()}|${typeof zugang !== "undefined" ? zugang?.rolle : ""}|${geschichteGelesenListe().length}`;   // v498: nach dem Lesen zugeklappt neu zeichnen
   if (!neu && chronikCache && chronikStand === datenStand && chronikGezeichnet === zeichenSchluessel() && ziel.children.length) return;   // unverändert: nicht neu rechnen
   if (status) status.textContent = "Wird berechnet …";
   try {
@@ -1037,9 +1038,8 @@ function tagesblattAuswerten(d, opt = {}) {
   r.hundert = hundertjaehrigerFuer(heute.jahr, heute.monat);
   const nt = namenstagFuer(heute.md);
   if (nt) {
-    const namen = new Set(nt.namen.flatMap((n) => [n, n.split(/\s+/)[0]]));   // v464: „Franz v. Sales“ zählt auch für Franz
-    const traeger = d.personen.filter((p) => String(p.vorname || "").split(/[\s-]+/).some((t) => namen.has(t)));
-    r.namenstag = { patron: nt.patron, namen: nt.namen, anzahl: traeger.length,
+    const traeger = namenstagTraeger(d.personen, nt);   // v498
+    r.namenstag = { patron: nt.patron, namen: nt.namen, anzahl: traeger.length, traeger,
       verwandte: opt.beziehung ? traeger.map((p) => ({ p, rel: opt.beziehung(p.id) })).filter((x) => x.rel).slice(0, 3) : [] };
   }
   r.regel = BAUERNREGELN[heute.md] || null;
@@ -1100,9 +1100,23 @@ function namenstagFuer(md) {
   if (!namen.length) return null;
   return { patron: alt ? alt[0] : "", namen };
 }
+// v498: wer im Bestand heute Namenstag hat (Vorname oder Teil davon passt), sortiert nach Vorname und Geburtsjahr
+function namenstagTraeger(personen, nt) {
+  if (!nt || !Array.isArray(personen)) return [];
+  const namen = new Set(nt.namen.flatMap((n) => [n, n.split(/\s+/)[0]]));   // v464: „Franz v. Sales“ zählt auch für Franz
+  const jahr = (p) => Number(String(p.geburtsdatum || p.geburtsjahr || "").slice(0, 4)) || 9999;
+  return personen.filter((p) => !/^anonym/i.test(String(p.vorname || "")) && String(p.vorname || "").split(/[\s-]+/).some((t) => namen.has(t)))
+    .sort((a, b) => String(a.vorname || "").localeCompare(String(b.vorname || ""), "de") || jahr(a) - jahr(b));
+}
 function namenstagZeileHtml(nt) {
   if (!nt) return "";
-  return `<p class="tb-namenstag">😇 <strong>Namenstag:</strong> ${chrEsc(nt.namen.slice(0, 6).join(", "))}${nt.patron ? ` <span class="tb-klein">(${chrEsc(nt.patron)})</span>` : ""}${nt.anzahl ? ` · ${chrZahl(nt.anzahl)} ${nt.anzahl === 1 ? "Person" : "Personen"} im Bestand` : ""}</p>`;
+  const kopf = `😇 <strong>Namenstag:</strong> ${chrEsc(nt.namen.slice(0, 6).join(", "))}${nt.patron ? ` <span class="tb-klein">(${chrEsc(nt.patron)})</span>` : ""}`;
+  const t = Array.isArray(nt.traeger) ? nt.traeger : [];
+  if (!t.length) return `<p class="tb-namenstag">${kopf}${nt.anzahl ? ` · ${chrZahl(nt.anzahl)} ${nt.anzahl === 1 ? "Person" : "Personen"} im Bestand` : ""}</p>`;
+  // v498: aufklappbar – alle Namensträger aus dem Bestand, antippbar
+  return `<div class="tb-namenstag"><p>${kopf}</p>
+    <details class="tb-namenstag-liste"><summary>👤 ${chrZahl(t.length)} ${t.length === 1 ? "Person" : "Personen"} im Bestand ${t.length === 1 ? "hat" : "haben"} heute Namenstag</summary>
+    <ul>${t.slice(0, 80).map((p) => `<li>${chrLink(p)}</li>`).join("")}</ul>${t.length > 80 ? `<p class="tb-klein">… und ${chrZahl(t.length - 80)} weitere</p>` : ""}</details></div>`;
 }
 
 /* ===================== v464: Bauernkalender – Namenstage, Kirchenjahr, Hundertjähriger ===================== */
@@ -1714,13 +1728,14 @@ function geldwertAusText(t) {   // Editor: „Betrag | ≈ heute | Erklärung“
     .map(([betrag, heute = "", vergleich = ""]) => ({ betrag, heute: heute.replace(/^≈\s*/, ""), vergleich })).filter((x) => x.vergleich || x.heute).slice(0, 4);
 }
 function geldwertAlsText(g) { return geldwertListe(g).map((x) => [x.betrag, x.heute, x.vergleich].join(" | ").replace(/( \| )+$/, "")).join("\n"); }
-function geschichteHtml(g, { offen = false, ohneTitel = false, gross = false } = {}) {
+function geschichteHtml(g, { offen = false, ohneTitel = false, gross = false, gelesenMarke = false } = {}) {
   if (!g) return "";
   const neu = geschichteIstNeu(g);
+  const gelesen = gelesenMarke && !offen && geschichteIstGelesen(g.id);   // v498: zugeklappt, weil schon gelesen
   const bekannt = new Map((typeof personenCache !== "undefined" ? personenCache : []).map((p) => [p.id, p]));
   const personen = (Array.isArray(g.personen) ? g.personen : []).filter((x) => x?.id && bekannt.has(x.id));
   const marke = neu ? ' <span class="geschichte-neu">NEU</span>' : "";
-  const kopf = ohneTitel ? `<strong>${chrEsc(g.titel)}</strong>${marke}`
+  const kopf = ohneTitel ? `<strong>${chrEsc(g.titel)}</strong>${marke}${gelesen ? ` <span class="geschichte-gelesen">✓ gelesen · antippen zum Aufklappen</span>` : ""}`
     : gross ? `<span class="geschichte-gross-titel">📰 Neue Geschichte der Woche${marke}</span><strong class="geschichte-gross-name">${chrEsc(g.titel)}</strong>`
     : `📰 <strong>Geschichte der Woche:</strong> ${chrEsc(g.titel)}${marke}`;
   const hinweis = neu ? `<p class="geschichte-hinweis">ℹ️ Diese Geschichte kannst du bis ${chrEsc(geschichteBisText(g))}, jederzeit in der <strong>Chronik</strong> nachlesen und vorlesen lassen. Jeden Montag kommt eine neue.</p>` : "";
