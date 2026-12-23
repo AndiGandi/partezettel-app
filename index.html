@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 500 -->
+    <!-- Version 503 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=500">
+<link rel="stylesheet" href="style.css?v=503">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -120,7 +120,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 500</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 503</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -322,7 +322,7 @@
           <option value="name">Nachname, Vorname</option>
           <option value="alter">Alter / Lebensjahre</option>
           <option value="geburtsjahr">Geburtsjahr</option>
-          <option value="sterbejahr">Sterbejahr</option>
+          <option value="sterbejahr" selected>Sterbedatum</option>
           <option value="erstellt">Zuletzt erfasst</option>
           <option value="familie">Stammbaum / Familienzugehörigkeit</option>
           <option value="schluesselfoto">Mit Schlüsselfoto zuerst</option>
@@ -865,7 +865,7 @@
         <button type="button" id="geschichten-einplanen" class="btn btn--secondary">📅 Vorrat einplanen</button>
         <button type="button" id="geschichten-laden" class="btn btn--secondary">⟳ Aktualisieren</button>
       </div>
-      <p class="gv-push-zeile"><span id="gv-push-info">🔔 Mitteilungen: …</span> <button type="button" id="gv-push-alle" class="btn btn--ghost">📣 Jetzt an alle senden</button></p>
+      <p class="gv-push-zeile"><span id="gv-push-info">🔔 Mitteilungen: …</span> <button type="button" id="gv-push-alle" class="btn btn--ghost">📣 Jetzt an alle senden</button> <button type="button" id="gv-push-wer" class="btn btn--ghost">👀 Wer hat sie noch nicht gelesen?</button> <button type="button" id="gv-tb-heute" class="btn btn--ghost">📅 Tagesblatt heute</button></p>
       <p id="geschichten-meldung" class="form-message"></p>
       <div id="geschichten-editor" hidden></div>
       <div id="geschichten-liste"></div>
@@ -1239,18 +1239,18 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=500"></script>
+<script src="hinweise.js?v=503"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=500"></script>
-<script src="erfassung.js?v=500"></script>
-<script src="bestand.js?v=500"></script>
-<script src="person.js?v=500"></script>
-<script src="export.js?v=500"></script>
-<script src="stammbaum.js?v=500"></script>
-<script src="import.js?v=500"></script>
-<script src="komfort.js?v=500"></script>
-<script src="chronik.js?v=500"></script>
-<script src="pruefung.js?v=500"></script>
-<script src="partezettel_ki.js?v=500"></script>
+<script src="grundlagen.js?v=503"></script>
+<script src="erfassung.js?v=503"></script>
+<script src="bestand.js?v=503"></script>
+<script src="person.js?v=503"></script>
+<script src="export.js?v=503"></script>
+<script src="stammbaum.js?v=503"></script>
+<script src="import.js?v=503"></script>
+<script src="komfort.js?v=503"></script>
+<script src="chronik.js?v=503"></script>
+<script src="pruefung.js?v=503"></script>
+<script src="partezettel_ki.js?v=503"></script>
 </body>
 </html>

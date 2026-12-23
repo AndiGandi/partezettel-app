@@ -1,5 +1,5 @@
 // Familienspuren – Reiter, Ersteingabe (Foto, Sprachaufnahme, Datum, Verwandtschaft), Senden, Offline-Warteschlange
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 500
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 503
 
 // ---------- Tabs ----------
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -1181,8 +1181,9 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 
-let personenSortierung = "name";
-let personenSortRichtung = 1;
+// v501: Standard im Bestand = Sterbedatum, neueste zuerst (Personen ohne Sterbedatum am Ende)
+let personenSortierung = "sterbejahr";
+let personenSortRichtung = -1;
 function sortierJahr(person, feld) {
   // v459: innerhalb eines Jahres nach Monat und Tag (nur Jahr → Jahresmitte, nur Monat → Monatsmitte)
   const w = feld === "geburtsjahr" ? gebWert(person) : feld === "sterbejahr" ? todWert(person) : null;

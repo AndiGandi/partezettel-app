@@ -2740,3 +2740,9 @@ div.tb-namenstag > p { margin: 0; }
 .kb-tabelle { width: 100%; border-collapse: collapse; font-size: .9rem; background: #fff; }
 .kb-tabelle th, .kb-tabelle td { padding: .35rem .5rem; border-bottom: 1px solid var(--line); text-align: left; }
 .kb-tabelle th { font-weight: 600; color: var(--ink-soft); font-size: .82rem; }
+
+/* v502: Anstoßen im Infoblatt */
+.gv-anstossen { list-style: none; padding: 0; margin: .3rem 0 0; display: grid; gap: .35rem; }
+.gv-anstossen li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.gv-anstossen-ohne { font-size: .85em; opacity: .65; }
+.gv-anstossen-ok { font-size: .9em; color: var(--gruen-dunkel, #2f6b3a); }

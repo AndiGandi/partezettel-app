@@ -1,5 +1,5 @@
 // Familienspuren – Partnerschaften, Personen-Zwischenspeicher, Abgleich, Bestandsliste und Suche
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 500
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 503
 
 // ---------- Partnerschaftslogik ----------
 function datumAnzeige(datum) {
@@ -1818,6 +1818,10 @@ document.getElementById("personen-pruef-filter")?.addEventListener("change", (e)
     personenSortSelect.value = passendeSortierung;
     personenSortSelect.dispatchEvent(new Event("change", { bubbles: true }));
   }
+  // v501: bei diesen Prüffiltern weiterhin älteste zuerst
+  if (passendeSortierung && personenSortRichtung !== 1) {
+    personenSortRichtung = 1; aktualisiereSortRichtungButton?.(); aktualisierePersonenSortierung?.();
+  }
   window.partezettelPersonenSuche?.(document.getElementById("search-input")?.value || "");
 });
 const personenSortButton=document.getElementById("personen-sort-richtung");
@@ -2002,7 +2006,8 @@ if (personenSuchfeld) {
 }
 
 // v332: Standardrichtung je Sortierfeld (Zuletzt erfasst = neueste zuerst), Richtungstaste beschriftet.
-const PERSONEN_SORT_STANDARDRICHTUNG = { name: 1, alter: 1, geburtsjahr: 1, sterbejahr: 1, erstellt: -1, familie: 1 };
+// v501: Sterbedatum standardmäßig neueste zuerst
+const PERSONEN_SORT_STANDARDRICHTUNG = { name: 1, alter: 1, geburtsjahr: 1, sterbejahr: -1, erstellt: -1, familie: 1 };
 function aktualisiereSortRichtungButton() {
   if (!personenSortButton) return;
   const aufsteigend = personenSortRichtung === 1;

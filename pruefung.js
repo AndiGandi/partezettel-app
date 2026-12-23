@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 500
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 503
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 500
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 503
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -719,11 +719,43 @@ async function gvGesehenHtml(g) {
   const namen = new Map((k.error ? [] : k.data || []).map((x) => [x.user_id, x]));
   const zeilen = (z.data || []).sort((a, b) => String(a.erstmals).localeCompare(String(b.erstmals)));
   const gesehen = new Set(zeilen.map((x) => x.user_id));
-  const offen = [...namen.values()].filter((x) => x.rolle && x.rolle !== "eigentuemer" && x.aktiv !== false && !/^sicherung$/i.test(x.anzeigename || "") && !gesehen.has(x.user_id)).map((x) => x.anzeigename);
-  if (!zeilen.length) return `<p class="capture-status">Noch von niemandem gesehen.${offen.length ? ` (${offen.map(escapeHtml).join(", ")})` : ""}</p>`;
+  const offenKonten = [...namen.values()].filter((x) => x.rolle && x.rolle !== "eigentuemer" && x.aktiv !== false && !/^sicherung$/i.test(x.anzeigename || "") && !gesehen.has(x.user_id));
+  const offen = offenKonten.map((x) => x.anzeigename);
+  const anstossen = await gvAnstossenHtml(g, offenKonten);   // v502
+  if (!zeilen.length) return `<p class="capture-status">Noch von niemandem gesehen.${offen.length && !anstossen ? ` (${offen.map(escapeHtml).join(", ")})` : ""}</p>${anstossen}`;
   return `<table class="gv-gesehen"><tbody>${zeilen.map((x) => `<tr><td>${escapeHtml(namen.get(x.user_id)?.anzeigename || "unbekannt")}</td><td>${gvZeit(x.erstmals, true)}</td><td>${x.anzahl > 1 ? `${x.anzahl}× geöffnet` : ""}${x.vorgelesen ? `${x.anzahl > 1 ? " · " : ""}🔊 vorgelesen` : ""}</td></tr>`).join("")}</tbody></table>
-    ${offen.length ? `<p class="capture-status">Noch nicht gesehen: ${offen.map(escapeHtml).join(", ")}</p>` : ""}`;
+    ${anstossen || (offen.length ? `<p class="capture-status">Noch nicht gesehen: ${offen.map(escapeHtml).join(", ")}</p>` : "")}`;
 }
+// v502: einzelne Personen anstoßen („Schon gelesen?“) – nur Eigentümer, nur wer die Geschichte noch nicht geöffnet hat
+async function gvAnstossenHtml(g, offenKonten) {
+  if (!offenKonten.length || typeof PUSH_FUNKTION === "undefined") return "";
+  let geraete = new Map();
+  try {
+    const { data, error } = await sb.from("push_abos").select("user_id");
+    if (!error) (data || []).forEach((a) => geraete.set(a.user_id, (geraete.get(a.user_id) || 0) + 1));
+  } catch {}
+  return `<p class="capture-status">Noch nicht gesehen:</p><ul class="gv-anstossen">${offenKonten.map((x) => {
+    const n = geraete.get(x.user_id) || 0;
+    return `<li><span>${escapeHtml(x.anzeigename || "?")}</span>${n
+      ? `<button type="button" class="btn btn--ghost" data-gv-anstossen="${escapeHtml(x.user_id)}" data-gv-geschichte="${escapeHtml(String(g.id))}">🔔 Anstoßen</button>`
+      : '<span class="gv-anstossen-ohne">keine Mitteilungen eingeschaltet</span>'}</li>`;
+  }).join("")}</ul>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("[data-gv-anstossen]");
+  if (!b || b.disabled) return;
+  const name = b.closest("li")?.querySelector("span")?.textContent || "";
+  b.disabled = true; b.textContent = "… wird gesendet";
+  try {
+    const { data, error } = await sb.functions.invoke(PUSH_FUNKTION, { body: { art: "erinnern", user_id: b.dataset.gvAnstossen, geschichte_id: b.dataset.gvGeschichte } });
+    if (error) throw error;
+    if (data?.gesendet) { b.textContent = "✓ angestoßen"; zeigeToast?.(`🔔 ${name} wurde erinnert`); }
+    else { b.textContent = "🔔 Anstoßen"; b.disabled = false; zeigeToast?.(data?.grund === "hat sie schon gelesen" ? `${name} hat sie inzwischen gelesen` : `Nichts gesendet${data?.grund ? ` – ${data.grund}` : ""}`); }
+  } catch (err) {
+    b.textContent = "🔔 Anstoßen"; b.disabled = false;
+    zeigeToast?.(/unbekannte Anfrage|400/.test(err?.message || "") ? "Die Funktion in Supabase ist noch die alte Fassung – bitte geschichte-mitteilung v503 einspielen." : `Senden ging nicht: ${err?.message || err}`);
+  }
+});
 async function gvInfo(g) {
   const link = gvQuellen.get(g.id)?.link;
   const s = gvStatus(g, wienIso());
@@ -747,6 +779,65 @@ async function gvInfo(g) {
   const box = f.querySelector(".gv-gesehen-box");
   try { box.innerHTML = await gvGesehenHtml(g); } catch (e) { box.innerHTML = `<p class="capture-status">${escapeHtml(e.message || String(e))}</p>`; }
 }
+// v502: Abkürzung zur Geschichte dieser Woche (Infoblatt mit „Anstoßen“)
+document.getElementById("gv-push-wer")?.addEventListener("click", () => {
+  const mo = montagVon(wienIso());
+  const g = (typeof gvListe !== "undefined" ? gvListe : []).find((x) => x.woche_ab === mo);
+  if (g) void gvInfo(g); else gvMeldung("Für diese Woche ist keine Geschichte eingeplant.");
+});
+// v503: Tagesblatt heute – wer hatte es offen (laut Nutzung), die anderen anstoßen
+async function tbHeuteStatus() {
+  const heute = wienIso();
+  const seit = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
+  const [n, k, a] = await Promise.all([
+    sb.from("nutzung").select("user_id, beginn, bereiche").gte("beginn", seit),
+    typeof sb.rpc === "function" ? sb.rpc("fs_konten_liste") : Promise.resolve({ data: [], error: null }),
+    sb.from("push_abos").select("user_id"),
+  ]);
+  if (n.error) throw new Error("Die Nutzung wird noch nicht erfasst (SQL Paket 15).");
+  const gesehen = new Map();
+  (n.data || []).forEach((x) => {
+    if (wienIso(new Date(x.beginn)) !== heute || !(Number(x.bereiche?.Tagesblatt || 0) > 0)) return;
+    const alt = gesehen.get(x.user_id); if (!alt || x.beginn < alt) gesehen.set(x.user_id, x.beginn);
+  });
+  const geraete = new Map(); (a.error ? [] : a.data || []).forEach((x) => geraete.set(x.user_id, (geraete.get(x.user_id) || 0) + 1));
+  const konten = (k.error ? [] : k.data || []).filter((x) => x.rolle && x.rolle !== "eigentuemer" && x.aktiv !== false && !/^sicherung$/i.test(x.anzeigename || ""));
+  return konten.map((x) => ({ ...x, gesehen: gesehen.get(x.user_id) || null, geraete: geraete.get(x.user_id) || 0 }))
+    .sort((p, q) => (!!p.gesehen - !!q.gesehen) || String(p.anzeigename).localeCompare(String(q.anzeigename), "de"));
+}
+async function tbHeuteZeigen() {
+  const f = komfortFenster(`<h3>📅 Tagesblatt heute</h3>
+    <p class="capture-status">Wer das Tagesblatt heute schon offen hatte. Die Nutzung wird etwa alle 5 Minuten gespeichert – wer es gerade eben angeschaut hat, erscheint vielleicht erst etwas später.</p>
+    <div class="tb-heute-box"><p class="capture-status">Wird geladen …</p></div>
+    <div class="tour-knoepfe"><button type="button" class="btn btn--primary" data-tb-heute-zu>Schließen</button></div>`, { klasse: "komfort-fenster--heute" });
+  f.querySelector("[data-tb-heute-zu]").addEventListener("click", () => komfortFensterZu());
+  const box = f.querySelector(".tb-heute-box");
+  try {
+    const liste = await tbHeuteStatus();
+    if (!liste.length) { box.innerHTML = '<p class="capture-status">Keine weiteren Konten.</p>'; return; }
+    const uhr = (iso) => new Date(iso).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" });
+    box.innerHTML = `<ul class="gv-anstossen">${liste.map((x) => `<li><span>${escapeHtml(x.anzeigename || "?")}</span>${x.gesehen
+      ? `<span class="gv-anstossen-ok">✓ gesehen (ab ${uhr(x.gesehen)})</span>`
+      : x.geraete ? `<button type="button" class="btn btn--ghost" data-tb-anstossen="${escapeHtml(x.user_id)}">🔔 Anstoßen</button>`
+      : '<span class="gv-anstossen-ohne">noch nicht · keine Mitteilungen eingeschaltet</span>'}</li>`).join("")}</ul>`;
+  } catch (e) { box.innerHTML = `<p class="capture-status">${escapeHtml(e.message || String(e))}</p>`; }
+}
+document.getElementById("gv-tb-heute")?.addEventListener("click", () => void tbHeuteZeigen());
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("[data-tb-anstossen]");
+  if (!b || b.disabled) return;
+  const name = b.closest("li")?.querySelector("span")?.textContent || "";
+  b.disabled = true; b.textContent = "… wird gesendet";
+  try {
+    const { data, error } = await sb.functions.invoke(PUSH_FUNKTION, { body: { art: "erinnern_tag", user_id: b.dataset.tbAnstossen } });
+    if (error) throw error;
+    if (data?.gesendet) { b.textContent = "✓ angestoßen"; zeigeToast?.(`📅 ${name} wurde erinnert`); }
+    else { b.textContent = "🔔 Anstoßen"; b.disabled = false; zeigeToast?.(data?.grund === "hat es heute schon angesehen" ? `${name} hat es heute schon angesehen` : `Nichts gesendet${data?.grund ? ` – ${data.grund}` : ""}`); }
+  } catch (err) {
+    b.textContent = "🔔 Anstoßen"; b.disabled = false;
+    zeigeToast?.(/unbekannte Anfrage|400/.test(err?.message || "") ? "Die Funktion in Supabase ist noch eine ältere Fassung – bitte geschichte-mitteilung v503 einspielen." : `Senden ging nicht: ${err?.message || err}`);
+  }
+});
 function gvWochenOptionen(aktuell) {
   const heute = wienIso(), mo = montagVon(heute);
   const belegt = new Set(gvListe.map((g) => g.woche_ab).filter(Boolean));

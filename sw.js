@@ -1,4 +1,4 @@
-const CACHE_NAME = "partezettel-shell-v500";
+const CACHE_NAME = "partezettel-shell-v503";
 const LIB_CACHE = "partezettel-libs-v1";   // Bibliotheken (three.js) bleiben über App-Versionen hinweg erhalten
 const THREE_PREFIX = "https://cdn.jsdelivr.net/npm/three@0.160.0/";
 // v462: Supabase und jsPDF für den Start ohne Internet – online immer frisch vom Netz, offline aus dem Zwischenspeicher
@@ -83,7 +83,8 @@ self.addEventListener("notificationclick", event => {
   const ziel = new URL(event.notification.data?.url || "./?ziel=chronik", self.registration.scope).href;
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(fenster => {
     const offen = fenster.find(f => f.url.startsWith(self.registration.scope));
-    if (offen) { offen.postMessage({ typ: "fs-ziel", ziel: "chronik" }); return offen.focus(); }
+    const was = /ziel=tagesblatt/.test(ziel) ? "tagesblatt" : "chronik";   // v503
+    if (offen) { offen.postMessage({ typ: "fs-ziel", ziel: was }); return offen.focus(); }
     return self.clients.openWindow(ziel);
   }));
 });
