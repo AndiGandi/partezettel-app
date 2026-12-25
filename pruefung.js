@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 503
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 504
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 503
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 504
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -14,7 +14,8 @@ const PRUEF_REGELN = {
   ueber_105:            { sym: "🎂", titel: "Über 105 Jahre alt geworden", text: "Lebensdauer über 105 Jahre." },
   plaus_fehler:         { sym: "⛔", titel: "Widersprüche in den Daten", text: "Aus der Plausibilitätsprüfung: Angaben, die nicht gleichzeitig stimmen können (z. B. Kind vor den Eltern geboren, Ehe nach dem Tod)." },
   plaus_warnung:        { sym: "⚠️", titel: "Ungewöhnliche Abstände", text: "Aus der Plausibilitätsprüfung: z. B. großer Altersabstand in einer Ehe. Kann stimmen – bitte prüfen." },
-  ohne_sterbedatum:     { sym: "❔", titel: "Vor 1900 geboren, ohne Sterbedatum", text: "Gilt als verstorben; das Sterbedatum fehlt noch.", hinweis: true }
+  ohne_sterbedatum:     { sym: "❔", titel: "Vor 1900 geboren, ohne Sterbedatum", text: "Gilt als verstorben; das Sterbedatum fehlt noch.", hinweis: true },
+  verstorben_ohne_datum: { sym: "✝", titel: "Nicht mehr am Leben, Datum fehlt", text: "Als „nicht mehr am Leben“ markiert – das Sterbedatum ist noch nachzuforschen.", hinweis: true }
 };
 // v458: Plausibilität (Stammbaum-Prüfung) in die Datenprüfung übernehmen – nur was hier nicht schon geprüft wird
 async function plausAlsFunde(d) {
@@ -168,6 +169,7 @@ function datenPruefen(d) {
     if ((g && t && t < g) || (!(g && t) && gj && tj && tj < gj)) neu("tod_vor_geburt", p.id, [p], `geboren ${p.geburtsdatum || gj}, gestorben ${p.sterbedatum || tj}`);
     if (gj && tj && tj - gj > 105) neu("ueber_105", p.id, [p], `${tj - gj} Jahre`);
     if (gj && gj < 1900 && !tj && !(typeof todesumstandText === "function" && todesumstandText(p))) neu("ohne_sterbedatum", p.id, [p], `geboren ${p.geburtsdatum || gj}`);
+    if (p.todesumstand === "verstorben" && !tj) neu("verstorben_ohne_datum", p.id, [p], [gj ? `geboren ${p.geburtsdatum || gj}` : "", String(p.todesumstand_text || "").trim()].filter(Boolean).join(" · ") || "ohne weitere Angaben");   // v504
   }
   // Heirat
   for (const f of d.familien) {

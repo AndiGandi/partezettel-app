@@ -1,5 +1,5 @@
 // Familienspuren – Export und Sicherung: PDF, JSON, GEDCOM, Backup
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 503
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 504
 
 // ==========================================================
 // EXPORT
@@ -498,6 +498,7 @@ document.getElementById("export-gedcom-btn").addEventListener("click", async () 
       lines.push(`2 DATE ${gedcomDate(gebWert(p))}`);
     }
     if (todWert(p)) { lines.push("1 DEAT"); lines.push(`2 DATE ${gedcomDate(todWert(p))}`); }
+    else if (p.todesumstand) lines.push("1 DEAT Y");   // v504: verstorben, Datum unbekannt (auch gefallen/vermisst ohne Datum)
     if (p.Notiz) lines.push(`1 NOTE ${clean(p.Notiz)}`);
     for (const fid of famsByPerson.get(p.id) || []) lines.push(`1 FAMS ${fidById.get(fid)}`);
     for (const fid of famcByPerson.get(p.id) || []) lines.push(`1 FAMC ${fidById.get(fid)}`);

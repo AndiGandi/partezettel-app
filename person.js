@@ -1,5 +1,5 @@
 // Familienspuren – Personenansicht und Bearbeiten: Felder, Fotos, Gruppenfoto, Sprachnotizen, Familie, Löschen
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 503
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 504
 
 // ==========================================================
 // PERSON-DETAIL / BEARBEITEN
@@ -104,6 +104,12 @@ function personViewLebenszeileBasis(person) {
   return "";
 }
 
+// v504: passender Platzhalter für den Zusatz
+function todesumstandPlatzhalter() {
+  const tu = document.getElementById("d-todesumstand"), tt = document.getElementById("d-todesumstand-text");
+  if (tt) tt.placeholder = tu?.value === "verstorben" ? "z. B. vor 1985 – fehlt auf dem Partezettel des Bruders" : "z. B. in Galizien / seit 1960";
+}
+document.getElementById("d-todesumstand")?.addEventListener("change", todesumstandPlatzhalter);
 let currentPersonViewId = null;
 // ---------- v355: Rückkehr zum Gruppenfoto ----------
 // Öffnet man aus dem Gruppenfoto eine Person, führt das ✕ der Personenansicht wieder zurück in dasselbe Gruppenfoto
@@ -981,7 +987,15 @@ async function openPersonEdit(personId, options = {}) {
   for (const b of ["taufbuch", "trauungsbuch", "sterbebuch"]) { const el = document.getElementById(`d-${b}-seite`); if (el) el.value = person[`${b}_seite`] || ""; }
   { const tu = document.getElementById("d-todesumstand"), tt = document.getElementById("d-todesumstand-text");
     if (tu) tu.value = person.todesumstand && TODESUMSTAND.hasOwnProperty(person.todesumstand) ? person.todesumstand : "";
-    if (tt) tt.value = person.todesumstand_text || ""; }
+    if (tt) tt.value = person.todesumstand_text || "";
+    // v504: „nicht mehr am Leben“ setzt und ändert nur der Eigentümer
+    if (tu) {
+      const eig = rolleIstEigentuemer(), opt = tu.querySelector('option[value="verstorben"]');
+      if (opt) { opt.hidden = !eig && tu.value !== "verstorben"; opt.disabled = !eig; }
+      tu.disabled = !eig && tu.value === "verstorben";
+      if (tt) tt.disabled = !eig && tu.value === "verstorben";
+      todesumstandPlatzhalter();
+    } }
   zeichnePartnerOhneDatenblatt(person.partner_ohne_datenblatt, "partner");
   zeichnePartnerOhneDatenblatt(person.kinder_ohne_datenblatt, "kind");
   aktualisiereLinkButton("d-taufbuch-open", person.taufbuch_link);

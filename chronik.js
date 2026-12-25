@@ -314,7 +314,7 @@ function chronikAuswerten(d) {
     const erw = ps.filter((x) => x.alter >= 15);
     return { jh, n: ps.length, schnitt: ps.length ? ps.reduce((s, x) => s + x.alter, 0) / ps.length : null, erwachsen: erw.length ? erw.reduce((s, x) => s + x.alter, 0) / erw.length : null, saeugling: ps.filter((x) => x.alter < 1).length };
   }).filter((x) => x.n >= 5);
-  r.umstaende = d.personen.filter((p) => p.todesumstand).sort((a, b) => (chrTodJahr(a) || 0) - (chrTodJahr(b) || 0));
+  r.umstaende = d.personen.filter((p) => p.todesumstand && p.todesumstand !== "verstorben").sort((a, b) => (chrTodJahr(a) || 0) - (chrTodJahr(b) || 0));
   const todTage = new Map();
   for (const p of d.personen) if (p.sterbedatum) (todTage.get(String(p.sterbedatum).slice(0, 10)) || todTage.set(String(p.sterbedatum).slice(0, 10), []).get(String(p.sterbedatum).slice(0, 10))).push(p);
   r.todTage = [...todTage.entries()].filter(([, l]) => l.length >= 3).sort((a, b) => b[1].length - a[1].length).slice(0, 5);

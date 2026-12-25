@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 503 -->
+    <!-- Version 504 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=503">
+<link rel="stylesheet" href="style.css?v=504">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -120,7 +120,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 503</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 504</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -1002,7 +1002,7 @@
 <div hidden><input type="url" id="d-trauungsbuch-link"><input type="number" id="d-trauungsbuch-zeile"><select id="d-trauungsbuch-seite"><option value=""></option><option value="links">links</option><option value="rechts">rechts</option></select><a id="d-trauungsbuch-open" href="#"></a></div>
 
         <div class="field todesumstand-field"><span>Todesumstand</span><div class="todesumstand-row">
-          <select id="d-todesumstand" aria-label="Todesumstand"><option value="">–</option><option value="gefallen">gefallen</option><option value="vermisst">vermisst</option><option value="verunglückt">verunglückt</option><option value="lawine">in der Lawine umgekommen</option><option value="anderes">anderes</option></select>
+          <select id="d-todesumstand" aria-label="Todesumstand"><option value="">–</option><option value="gefallen">gefallen</option><option value="vermisst">vermisst</option><option value="verunglückt">verunglückt</option><option value="lawine">in der Lawine umgekommen</option><option value="anderes">anderes</option><option value="verstorben" data-nur-eigentuemer>nicht mehr am Leben (Datum unbekannt)</option></select>
           <input type="text" id="d-todesumstand-text" maxlength="120" placeholder="z. B. in Galizien / seit 1960" aria-label="Zusatz zum Todesumstand">
         </div></div>
         <label class="field"><span>Notiz</span><textarea id="d-notiz" rows="3"></textarea></label>
@@ -1239,18 +1239,18 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=503"></script>
+<script src="hinweise.js?v=504"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=503"></script>
-<script src="erfassung.js?v=503"></script>
-<script src="bestand.js?v=503"></script>
-<script src="person.js?v=503"></script>
-<script src="export.js?v=503"></script>
-<script src="stammbaum.js?v=503"></script>
-<script src="import.js?v=503"></script>
-<script src="komfort.js?v=503"></script>
-<script src="chronik.js?v=503"></script>
-<script src="pruefung.js?v=503"></script>
-<script src="partezettel_ki.js?v=503"></script>
+<script src="grundlagen.js?v=504"></script>
+<script src="erfassung.js?v=504"></script>
+<script src="bestand.js?v=504"></script>
+<script src="person.js?v=504"></script>
+<script src="export.js?v=504"></script>
+<script src="stammbaum.js?v=504"></script>
+<script src="import.js?v=504"></script>
+<script src="komfort.js?v=504"></script>
+<script src="chronik.js?v=504"></script>
+<script src="pruefung.js?v=504"></script>
+<script src="partezettel_ki.js?v=504"></script>
 </body>
 </html>

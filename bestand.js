@@ -1,5 +1,5 @@
 // Familienspuren – Partnerschaften, Personen-Zwischenspeicher, Abgleich, Bestandsliste und Suche
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 503
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 504
 
 // ---------- Partnerschaftslogik ----------
 function datumAnzeige(datum) {
@@ -444,11 +444,11 @@ async function personenMitPruefSpalten(basis, bau) {
   return r;
 }
 // v377: Todesumstand als Text, z. B. „⚔ gefallen in Galizien“, „vermisst seit 1960“
-const TODESUMSTAND = { gefallen: "⚔ gefallen", vermisst: "vermisst", "verunglückt": "verunglückt", lawine: "in der Lawine umgekommen", anderes: "" };
+const TODESUMSTAND = { gefallen: "⚔ gefallen", vermisst: "vermisst", "verunglückt": "verunglückt", lawine: "in der Lawine umgekommen", anderes: "", verstorben: "✝ verstorben, Datum unbekannt" };   // v504: verstorben = nicht mehr am Leben (nur Eigentümer setzt)
 function todesumstandText(p) {
   const art = p?.todesumstand;
   if (!art || !(art in TODESUMSTAND)) return "";
-  return [TODESUMSTAND[art], String(p.todesumstand_text || "").trim()].filter(Boolean).join(" ");
+  return [TODESUMSTAND[art], String(p.todesumstand_text || "").trim()].filter(Boolean).join(art === "verstorben" ? " – " : " ");
 }
 // Kleiner Punkt: Bernstein = ungeprüft, Grün = geprüft; Personen ohne Import-Herkunft erhalten keinen Punkt.
 function pruefPunkt(p) {
