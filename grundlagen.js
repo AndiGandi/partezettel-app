@@ -1,5 +1,5 @@
 // Familienspuren – Grundlagen: Supabase-Verbindung, Debug-Protokoll, Bild-Zwischenspeicher, Rollen, Anmeldung
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 504
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 505
 
 
 // ==========================================================
@@ -181,6 +181,10 @@ function offlineModusSetzen(an) {
     }
     leiste.innerHTML = `<span>📴 <strong>Offline – nur lesen.</strong> Bestand, Personen und Stammbaum aus dem Speicher dieses Geräts; Ändern geht erst wieder mit Internet.</span><button type="button" class="btn btn--ghost" id="offline-neu-verbinden">Neu verbinden</button>`;
     leiste.querySelector("#offline-neu-verbinden").addEventListener("click", () => location.reload());
+    // v505: mitten im Laden offline gegangen – Bestand aus dem Gerätespeicher holen statt auf das Netz zu warten
+    if (typeof personenCacheGeladen !== "undefined" && (!personenCacheGeladen || !personenCache?.length) && typeof loadPersonen === "function") {
+      setTimeout(() => { loadPersonen().catch(() => {}); }, 0);
+    }
     // Reiter, die offline nicht funktionieren, verlassen
     const aktiv = document.querySelector(".tab-btn.is-active")?.dataset.tab;
     if (["chronik", "fotos", "export", "verlauf"].includes(aktiv)) document.querySelector('.tab-btn[data-tab="liste"]')?.click();

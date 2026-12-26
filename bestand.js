@@ -1,5 +1,5 @@
 // Familienspuren – Partnerschaften, Personen-Zwischenspeicher, Abgleich, Bestandsliste und Suche
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 504
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 505
 
 // ---------- Partnerschaftslogik ----------
 function datumAnzeige(datum) {
@@ -1018,6 +1018,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
+// v505: offline und auf dem Gerät ist kein Bestand gespeichert – klar sagen statt „werden noch geladen“
+function offlineOhneGeraetespeicher() {
+  const empty = document.getElementById("list-empty");
+  if (empty) { empty.hidden = false; empty.textContent = "Ohne Internet: Auf diesem Gerät ist noch kein Bestand gespeichert. Bitte die App einmal mit guter Verbindung öffnen und warten, bis der Bestand angezeigt wird."; }
+}
 async function loadPersonen(force = false) {
   if (force) {
     syncPruefungSeitCacheLaden = false;
@@ -1087,6 +1092,14 @@ async function loadPersonen(force = false) {
     }
   }
 
+  // v505: offline nie auf einen hängenden Online-Abruf warten – nur der Gerätespeicher zählt
+  if (offlineModus) {
+    if (!personenCacheGeladen || !personenCache.length) {
+      const ok = await ladePersonenAusPersistentemCache().catch(() => false);
+      if (!ok) offlineOhneGeraetespeicher();
+    }
+    return;
+  }
   if (personenLadePromise) return personenLadePromise;
 
   personenLadePromise = (async () => {
@@ -1885,7 +1898,7 @@ function wendePersonenSucheAn(suchwert) {
       empty.hidden = false;
       empty.textContent = personenKeineDaten
         ? "Keine Personen sichtbar. Dieses Konto hat möglicherweise noch keinen Zugriff auf die Daten."
-        : "Personen werden noch geladen …";
+        : (offlineModus ? "Bestand wird aus dem Speicher dieses Geräts geholt …" : "Personen werden noch geladen …");
     }
     return false;
   }

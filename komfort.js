@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 504
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 505
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -717,9 +717,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 504;   // bei jeder Version mit hochzählen
+const APP_VERSION = 505;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [505, ["Ohne Internet erscheint der Bestand jetzt zuverlässig aus dem Speicher des Geräts – auch wenn die Verbindung mitten im Laden abreißt."]],
   [501, ["Bestand ist jetzt standardmäßig nach Sterbedatum sortiert – die zuletzt Verstorbenen zuerst; Personen ohne Sterbedatum stehen am Ende. Andere Sortierung wie bisher über „Sortieren nach“."]],
   [500, ["Verwaltung › 📖 Kirchenbücher (nur Eigentümer): wie viele Personen und Ehen schon Tauf-, Trauungs- und Sterbebuch-Links haben, Verlauf als Kurve und je Woche mit „eingetragen von“ – Zahl antippen öffnet die Liste im Bestand"]],
   [499, ["Lücken & Inseln: Nennt eine Notiz einen Namen, steht nur noch ein Hinweis da – mit Anzahl, den vom Alter passenden Personen (mit Lebensjahren, „schon verheiratet“) und einem 💡 Vorschlag, was zu tun ist"]],
