@@ -2746,3 +2746,34 @@ div.tb-namenstag > p { margin: 0; }
 .gv-anstossen li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .gv-anstossen-ohne { font-size: .85em; opacity: .65; }
 .gv-anstossen-ok { font-size: .9em; color: var(--gruen-dunkel, #2f6b3a); }
+
+/* v506: Aufgaben */
+.auf-nachricht { background: var(--papier-warm, #f5efe2); border-radius: 10px; padding: .6rem .8rem; white-space: pre-line; }
+.auf-fenster { max-width: 720px; text-align: left; }
+.auf-fenster h3, .auf-fenster .tour-knoepfe { text-align: center; }
+.auf-kind { border: 1px solid var(--rand, #d9d4c7); border-radius: 12px; padding: .6rem; margin: 0 0 .7rem; }
+.auf-zeile { display: flex; gap: .4rem; align-items: flex-start; margin: .25rem 0; }
+.auf-felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .35rem; flex: 1; }
+.auf-felder input, .auf-felder select { min-height: 40px; font-size: 16px; }
+.auf-nur-w { display: none; }
+.auf-bekannt { font-size: .8em; opacity: .6; white-space: nowrap; padding-top: .6rem; }
+.auf-enkel { margin: .4rem 0 0 1.2rem; padding-left: .7rem; border-left: 3px solid var(--gruen-hell, #cfe3d4); }
+.auf-enkel-titel { font-size: .85em; opacity: .75; margin: .2rem 0; }
+.auf-fehler { outline: 2px solid #c0392b; }
+.auf-bemerkung { display: block; margin: .6rem 0; }
+.auf-bemerkung textarea, .auf-bemerkung input { width: 100%; }
+.auf-neu label { display: block; margin: .4rem 0; }
+.auf-neu select, .auf-neu input, .auf-neu textarea { width: 100%; }
+.auf-gewaehlt { border-color: var(--gruen, #2f6b3a) !important; background: #eef6ef; }
+.auf-treffer-liste { display: flex; flex-direction: column; align-items: flex-start; }
+.auf-vw-eintrag { display: flex; justify-content: space-between; gap: .6rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid var(--rand, #e5e0d4); flex-wrap: wrap; }
+.auf-vw--eingereicht { background: #fff7e0; }
+.auf-vw-knoepfe { display: flex; gap: .3rem; flex-wrap: wrap; }
+.auf-pruefen { max-height: 55vh; overflow: auto; }
+.auf-p-kind { border-bottom: 1px solid var(--rand, #e5e0d4); padding: .4rem 0; }
+.auf-p-zeile { margin: .25rem 0; }
+.auf-p--enkel { margin-left: 1.4rem; }
+.auf-p--neu { background: #f1f8f2; border-radius: 8px; padding: .3rem .5rem; }
+.auf-p-diff label { display: block; font-size: .92em; }
+.auf-p-eltern { font-size: .9em; margin-top: .2rem; }
+.auf-p-dub { color: #8a5a00; font-size: .9em; margin-top: .2rem; }

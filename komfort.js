@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 505
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 506
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -479,13 +479,14 @@ async function komfortNachStart(session) {
   void flushQueueSicher();   // v436: offline gespeicherte Einträge nachsenden
   if (zugang?.vorschau) return;
   if (typeof meldungenStartPruefen === "function") void meldungenStartPruefen();   // v482
-  try { const u = new URL(location.href); const z = u.searchParams.get("ziel"); if (z === "chronik" || z === "tagesblatt") { u.searchParams.delete("ziel"); history.replaceState(null, "", u.pathname + u.search + u.hash); setTimeout(() => pushZielOeffnen(z), 400); } } catch {}   // v493
+  try { const u = new URL(location.href); const z = u.searchParams.get("ziel"); if (z === "chronik" || z === "tagesblatt" || z === "aufgabe") { u.searchParams.delete("ziel"); history.replaceState(null, "", u.pathname + u.search + u.hash); setTimeout(() => pushZielOeffnen(z), 400); } } catch {}   // v493
   const zugangOffen = !document.getElementById("zugang-overlay")?.hidden;
   if (zugangOffen) return;
   if (komfortUserId && !lsGet(KOMFORT.tour + komfortUserId)) { try { localStorage.setItem(VERSION_GESEHEN_KEY, String(APP_VERSION)); } catch {} einfuehrungZeigen(0); return; }
   komfortTagGestartet = true; komfortTagZuletzt = wienerTag();
   const neu = neuerungenZeigen();   // v435: nach einem Update zuerst kurz zeigen, was neu ist
   if (neu) await neu;
+  if (!rolleIstEigentuemer() && typeof aufgabenStartPruefen === "function" && await aufgabenStartPruefen()) return;   // v506: offene Aufgabe zuerst
   const heute = wienerTag();
   if (lsGet(KOMFORT.heuteTag) === heute) return;
   if (lsGet(KOMFORT.heuteAus) && !(await neueGeschichteWartet())) return;   // v479: neue Geschichte der Woche kommt trotzdem
@@ -717,9 +718,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 505;   // bei jeder Version mit hochzählen
+const APP_VERSION = 506;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [506, ["Neu: Aufgaben. Wenn du eine persönliche Aufgabe bekommst (z. B. „Kinder und Enkel eintragen“), erscheint sie beim Öffnen der App und unter ⚙ Konto › Meine Aufgaben. Einfach ausfüllen und absenden – es wird geprüft, bevor es in den Stammbaum kommt."]],
   [505, ["Ohne Internet erscheint der Bestand jetzt zuverlässig aus dem Speicher des Geräts – auch wenn die Verbindung mitten im Laden abreißt."]],
   [501, ["Bestand ist jetzt standardmäßig nach Sterbedatum sortiert – die zuletzt Verstorbenen zuerst; Personen ohne Sterbedatum stehen am Ende. Andere Sortierung wie bisher über „Sortieren nach“."]],
   [500, ["Verwaltung › 📖 Kirchenbücher (nur Eigentümer): wie viele Personen und Ehen schon Tauf-, Trauungs- und Sterbebuch-Links haben, Verlauf als Kurve und je Woche mit „eingetragen von“ – Zahl antippen öffnet die Liste im Bestand"]],
@@ -1115,6 +1117,7 @@ new MutationObserver(() => { const k = document.querySelector("#chronik-inhalt .
   .observe(document.getElementById("chronik-inhalt") || document.body, { childList: true, subtree: true });
 // Tippen auf die Mitteilung: App öffnet die Chronik
 function pushZielOeffnen(ziel = "chronik") {
+  if (ziel === "aufgabe") { if (typeof aufgabeEigeneOeffnen === "function") void aufgabeEigeneOeffnen(); return; }   // v506
   document.querySelector('.tab-btn[data-tab="chronik"]')?.click();
   if (ziel === "tagesblatt" && typeof heuteVorJahrenZeigen === "function") setTimeout(() => heuteVorJahrenZeigen(), 300);   // v503
 }

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 505 -->
+    <!-- Version 506 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=505">
+<link rel="stylesheet" href="style.css?v=506">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -44,6 +44,10 @@
       <p class="capture-status">Auf diesem Gerät: <strong id="konto-ich-name">noch nicht festgelegt</strong>. Damit zeigt die App bei jeder Person, wie sie mit dir verwandt ist, und bei „Verwandtschaft ermitteln“ setzt <strong>👤 Ich</strong> dich mit einem Tipp ein. Zum Vorführen einfach vorübergehend jemand anderen wählen.</p>
       <p class="hilfe-knoepfe"><button type="button" id="konto-ich-aendern" class="btn btn--secondary">👤 Ändern</button> <button type="button" id="konto-ich-weg" class="btn btn--ghost" hidden>Entfernen</button></p>
       <div id="konto-ich-suche" class="komfort-suche" hidden></div>
+      <div class="konto-aufgaben-bereich" hidden>
+        <h3>📋 Meine Aufgaben</h3>
+        <div id="konto-aufgaben"></div>
+      </div>
       <div class="nicht-eigentuemer">
         <h3>Meine Meldungen</h3>
         <div id="konto-meldungen" class="konto-meldungen"><p class="capture-status">Noch keine Meldungen.</p></div>
@@ -120,7 +124,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 505</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 506</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -798,6 +802,7 @@
   <section id="tab-verlauf" class="tab-panel">
     <nav class="pruefen-nav" aria-label="Verwaltung">
       <button type="button" class="btn btn--secondary" data-pruefen-zu="meldungen-box" id="meldungen-nav">📬 Meldungen</button>
+      <button type="button" class="btn btn--secondary" data-pruefen-zu="aufgaben-box" data-rolle="eigentuemer">📋 Aufgaben</button>
       <button type="button" class="btn btn--secondary" data-pruefen-zu="pruef-box">🔍 Datenprüfung</button>
       <button type="button" class="btn btn--secondary" data-pruefen-zu="pruefen-luecken">🧩 Lücken &amp; Inseln</button>
       <button type="button" class="btn btn--secondary" data-pruefen-zu="papierkorb-box">🗑️ Papierkorb</button>
@@ -832,6 +837,21 @@
       <p class="capture-status">Gelöschte Personen, Ehen, Kinder-Zuordnungen, Fotos und Sprachnotizen. Zusammengehöriges wird gemeinsam wiederhergestellt.</p>
       <p id="papierkorb-meldung" class="form-message"></p>
       <ol id="papierkorb-liste" class="pk-liste"></ol>
+    </fieldset>
+    <fieldset class="field-group" id="aufgaben-box" data-rolle="eigentuemer">
+      <legend>📋 Aufgaben</legend>
+      <p class="capture-status">Eine persönliche Aufgabe an jemanden schicken – z. B. „Kinder und Enkel eintragen“. Die Person füllt ein Formular aus (auch als Leser); du prüfst die Einreichung und übernimmst sie Zeile für Zeile in den Bestand.</p>
+      <div class="auf-neu">
+        <label>Wer bekommt die Aufgabe? <select id="auf-vw-empfaenger"><option value="">bitte wählen …</option></select></label>
+        <label>Kinder und Enkel von … <input type="search" id="auf-vw-person" placeholder="Person im Bestand suchen" autocomplete="off"></label>
+        <div id="auf-vw-person-treffer" class="auf-treffer-liste"></div>
+        <label>Persönliche Nachricht <textarea id="auf-vw-text" rows="3" maxlength="1500" placeholder="Kannst du bitte deine Kinder und Enkel mit Geburtsdatum eintragen? …"></textarea></label>
+        <label class="pruef-schalter"><input type="checkbox" id="auf-vw-push" checked> einmal als Mitteilung aufs Handy schicken</label>
+        <p><button type="button" id="auf-vw-senden" class="btn btn--primary">📋 Aufgabe senden</button></p>
+      </div>
+      <div class="pruef-kopf"><button type="button" id="auf-vw-laden" class="btn btn--secondary">⟳ Aktualisieren</button></div>
+      <p id="auf-vw-meldung" class="form-message"></p>
+      <div id="auf-vw-liste" class="auf-vw-liste"></div>
     </fieldset>
     <fieldset class="field-group" id="meldungen-box">
       <legend>📬 Meldungen</legend>
@@ -1239,18 +1259,18 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=505"></script>
+<script src="hinweise.js?v=506"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=505"></script>
-<script src="erfassung.js?v=505"></script>
-<script src="bestand.js?v=505"></script>
-<script src="person.js?v=505"></script>
-<script src="export.js?v=505"></script>
-<script src="stammbaum.js?v=505"></script>
-<script src="import.js?v=505"></script>
-<script src="komfort.js?v=505"></script>
-<script src="chronik.js?v=505"></script>
-<script src="pruefung.js?v=505"></script>
-<script src="partezettel_ki.js?v=505"></script>
+<script src="grundlagen.js?v=506"></script>
+<script src="erfassung.js?v=506"></script>
+<script src="bestand.js?v=506"></script>
+<script src="person.js?v=506"></script>
+<script src="export.js?v=506"></script>
+<script src="stammbaum.js?v=506"></script>
+<script src="import.js?v=506"></script>
+<script src="komfort.js?v=506"></script>
+<script src="chronik.js?v=506"></script>
+<script src="pruefung.js?v=506"></script>
+<script src="partezettel_ki.js?v=506"></script>
 </body>
 </html>
