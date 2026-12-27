@@ -2858,3 +2858,5 @@ div.tb-namenstag > p { margin: 0; }
 .haus-paket img,.haus-paket .haus-bild--leer{width:84px;height:63px;object-fit:cover;border-radius:7px;flex:0 0 84px;font-size:1.5rem}
 .haus-paket small{display:block;color:var(--ink-soft)}
 .wohnort-haus--link{border:0;background:none;padding:.15rem 0;font:inherit;color:var(--fs-forest);text-decoration:underline;text-underline-offset:3px;text-align:left;cursor:pointer}
+.auf-treffer--aehnlich { opacity: .85; font-style: italic; }
+.auf-treffer small { font-size: .75em; opacity: .7; margin-left: .3rem; }

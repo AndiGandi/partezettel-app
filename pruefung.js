@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 510
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 511
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 510
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 511
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -1740,7 +1740,7 @@ async function aufgabenVerwaltungLaden() {
       <div class="auf-vw-knoepfe">
         ${x.status === "eingereicht" ? `<button type="button" class="btn btn--primary" data-auf-pruefen="${x.id}">Prüfen &amp; übernehmen</button>` : ""}
         ${x.status === "offen" ? `<button type="button" class="btn btn--ghost" data-auf-push="${x.id}">🔔 Mitteilen</button><button type="button" class="btn btn--ghost" data-auf-zurueck="${x.id}">Zurückziehen</button>` : ""}
-        ${["erledigt", "zurueckgezogen"].includes(x.status) ? `<button type="button" class="btn btn--ghost" data-auf-loeschen="${x.id}">Löschen</button>` : ""}
+        <button type="button" class="btn btn--ghost" data-auf-loeschen="${x.id}" title="Aufgabe löschen">🗑 Löschen</button>
       </div></div>`;
   }).join("");
 }
@@ -1753,6 +1753,23 @@ async function aufMitteilen(id, still = false) {
     zeigeToast?.(/unbekannte Anfrage|400/.test(err?.message || "") ? "Mitteilung: bitte geschichte-mitteilung v506 in Supabase einspielen." : `Mitteilung ging nicht: ${err?.message || err}`);
   }
 }
+function aufAbstand(a, b) {   // Levenshtein, früh abbrechen
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let v = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const w = [i];
+    for (let j = 1; j <= b.length; j++) w[j] = Math.min(v[j] + 1, w[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    v = w;
+  }
+  return v[b.length];
+}
+function aufAehnlich(p, tokens) {
+  const woerter = PersonSuche.eintrag(p).names.split(/\s+/).filter(Boolean);
+  return tokens.every((t) => {
+    if (/^\d+$/.test(t)) return PersonSuche.eintrag(p).search.includes(t);
+    return woerter.some((w) => w.startsWith(t) || (t.length >= 4 && aufAbstand(t, w.slice(0, t.length + 1)) <= (t.length >= 7 ? 2 : 1)) || (t.length >= 4 && aufAbstand(t, w) <= (t.length >= 7 ? 2 : 1)));
+  });
+}
 function aufBezugSucheEinrichten() {
   const inp = document.getElementById("auf-vw-person"), box = document.getElementById("auf-vw-person-treffer");
   if (!inp || inp.dataset.bereit) return; inp.dataset.bereit = "1";
@@ -1760,9 +1777,14 @@ function aufBezugSucheEinrichten() {
     aufBezug = null; inp.classList.remove("auf-gewaehlt");
     const t = String(inp.value || "").trim();
     if (t.length < 2) { box.innerHTML = ""; return; }
-    const q = PersonSuche.zerlege(t);
-    const treffer = (personenCache || []).filter((p) => PersonSuche.trifft(p, q)).sort(PersonSuche.sort).slice(0, 12);
-    box.innerHTML = treffer.map((p) => `<button type="button" class="btn btn--ghost auf-treffer" data-auf-p="${p.id}">${escapeHtml(aufName(p))}${aufJahre(p)}</button>`).join("") || '<p class="capture-status">Keine Person gefunden.</p>';
+    const q = PersonSuche.zerlege(t.replace(/\s*\([^)]*\)?\s*$/, ""));   // „(1982)“ von einer früheren Auswahl ignorieren
+    const alle = personenCache || [];
+    const treffer = alle.filter((p) => PersonSuche.trifft(p, q)).sort(PersonSuche.sort).slice(0, 12);
+    // v511: ähnlich geschriebene Namen auch zeigen (Dominik ↔ Domenik, Ganal ↔ Ganahl)
+    const schon = new Set(treffer.map((p) => p.id));
+    const aehnlich = q.length ? alle.filter((p) => !schon.has(p.id) && aufAehnlich(p, q)).sort(PersonSuche.sort).slice(0, 8) : [];
+    const knopf = (p, ae) => `<button type="button" class="btn btn--ghost auf-treffer${ae ? " auf-treffer--aehnlich" : ""}" data-auf-p="${p.id}">${escapeHtml(aufName(p))}${aufJahre(p)}${ae ? ' <small>ähnlich geschrieben</small>' : ""}</button>`;
+    box.innerHTML = treffer.map((p) => knopf(p, false)).join("") + aehnlich.map((p) => knopf(p, true)).join("") || '<p class="capture-status">Keine Person gefunden.</p>';
   });
   box.addEventListener("click", (e) => {
     const b = e.target.closest("[data-auf-p]"); if (!b) return;
@@ -1922,7 +1944,12 @@ document.addEventListener("click", (e) => {
   if (t.dataset.aufPruefen) void aufgabePruefen(t.dataset.aufPruefen);
   else if (t.dataset.aufPush) void aufMitteilen(t.dataset.aufPush);
   else if (t.dataset.aufZurueck) { if (confirm("Aufgabe zurückziehen?")) void sb.from("aufgaben").update({ status: "zurueckgezogen" }).eq("id", t.dataset.aufZurueck).then(aufgabenVerwaltungLaden); }
-  else if (t.dataset.aufLoeschen) { if (confirm("Aufgabe endgültig löschen?")) void sb.from("aufgaben").delete().eq("id", t.dataset.aufLoeschen).then(aufgabenVerwaltungLaden); }
+  else if (t.dataset.aufLoeschen) {
+    const a = aufListe.find((x) => x.id === t.dataset.aufLoeschen);
+    const hinweis = a?.status === "erledigt" ? "\n\nSchon übernommene Angaben bleiben im Bestand." : a?.status === "eingereicht" ? "\n\nDie Antwort wurde noch nicht übernommen und geht verloren." : "";
+    if (!confirm(`Aufgabe endgültig löschen?${hinweis}`)) return;
+    void sb.from("aufgaben").delete().eq("id", t.dataset.aufLoeschen).then(({ error }) => { if (error) zeigeToast?.(`Löschen ging nicht: ${error.message}`); return aufgabenVerwaltungLaden(); });
+  }
 });
 document.querySelector('[data-pruefen-zu="aufgaben-box"]')?.addEventListener("click", () => { aufBezugSucheEinrichten(); void aufgabenVerwaltungLaden(); });
 document.getElementById("auf-vw-vorlage")?.addEventListener("change", (e) => {   // v507
