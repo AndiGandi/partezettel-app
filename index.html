@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 511 -->
+    <!-- Version 512 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=511">
+<link rel="stylesheet" href="style.css?v=512">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -124,7 +124,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 511</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 512</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -195,16 +195,17 @@
         </div>
 
         <fieldset class="field-group" id="erstverwandtschaft-gruppe">
-          <legend>Verwandtschaft (optional)</legend>
-          <p class="capture-status">Du kannst die neue Person direkt einer bestehenden Familie zuordnen.</p>
-          <label class="field"><span>Beziehung zu einer bestehenden Person</span>
+          <legend>Familie (optional)</legend>
+          <h3>Geschwister</h3>
+          <p class="capture-status">Ist die neue Person Bruder oder Schwester von jemandem, der schon im Bestand ist? Dann kommt sie gleich zu denselben Eltern.</p>
+          <label class="field"><span>Geschwister von jemandem im Bestand?</span>
             <select id="erstverwandtschaft-typ">
-              <option value="keine">Keine Verwandtschaft angeben</option>
+              <option value="keine">Nein / nicht bekannt</option>
               <option value="voll">Bruder / Schwester (gleiche Eltern)</option>
               <option value="halb">Halbbruder / Halbschwester (ein gemeinsamer Elternteil)</option>
             </select>
           </label>
-          <label class="field" id="erstverwandtschaft-person-wrap" hidden><span>Bezugsperson</span>
+          <label class="field" id="erstverwandtschaft-person-wrap" hidden><span>Bruder bzw. Schwester von …</span>
             <select id="erstverwandtschaft-person"><option value="">— Person auswählen —</option></select>
           </label>
           <label class="field" id="erstverwandtschaft-familie-wrap" hidden><span>Gemeinsame Elternfamilie</span>
@@ -215,7 +216,7 @@
           </label>
           <p id="erstverwandtschaft-hinweis" class="capture-status" aria-live="polite"></p>
           <hr>
-          <h3>Ehepartner/in oder Partner/in (optional)</h3>
+          <h3>Ehepartner/in oder Partner/in</h3>
           <p class="capture-status">Du kannst eine bereits vorhandene Person auswählen. Die Beziehung wird beim Speichern zusätzlich angelegt.</p>
           <label class="field"><span>Vorhandene Person</span>
             <select id="erst-partner-vorhanden"><option value="">— keinen Partner auswählen —</option></select>
@@ -1291,19 +1292,19 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=511"></script>
+<script src="hinweise.js?v=512"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=511"></script>
-<script src="erfassung.js?v=511"></script>
-<script src="bestand.js?v=511"></script>
-<script src="person.js?v=511"></script>
-<script src="export.js?v=511"></script>
-<script src="stammbaum.js?v=511"></script>
-<script src="import.js?v=511"></script>
-<script src="komfort.js?v=511"></script>
-<script src="chronik.js?v=511"></script>
-<script src="haeuser.js?v=511"></script>
-<script src="pruefung.js?v=511"></script>
-<script src="partezettel_ki.js?v=511"></script>
+<script src="grundlagen.js?v=512"></script>
+<script src="erfassung.js?v=512"></script>
+<script src="bestand.js?v=512"></script>
+<script src="person.js?v=512"></script>
+<script src="export.js?v=512"></script>
+<script src="stammbaum.js?v=512"></script>
+<script src="import.js?v=512"></script>
+<script src="komfort.js?v=512"></script>
+<script src="chronik.js?v=512"></script>
+<script src="haeuser.js?v=512"></script>
+<script src="pruefung.js?v=512"></script>
+<script src="partezettel_ki.js?v=512"></script>
 </body>
 </html>
