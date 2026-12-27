@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 506
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 507
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -718,7 +718,7 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 506;   // bei jeder Version mit hochzählen
+const APP_VERSION = 507;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
   [506, ["Neu: Aufgaben. Wenn du eine persönliche Aufgabe bekommst (z. B. „Kinder und Enkel eintragen“), erscheint sie beim Öffnen der App und unter ⚙ Konto › Meine Aufgaben. Einfach ausfüllen und absenden – es wird geprüft, bevor es in den Stammbaum kommt."]],

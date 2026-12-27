@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 506 -->
+    <!-- Version 507 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=506">
+<link rel="stylesheet" href="style.css?v=507">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -124,7 +124,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 506</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 507</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -843,7 +843,8 @@
       <p class="capture-status">Eine persönliche Aufgabe an jemanden schicken – z. B. „Kinder und Enkel eintragen“. Die Person füllt ein Formular aus (auch als Leser); du prüfst die Einreichung und übernimmst sie Zeile für Zeile in den Bestand.</p>
       <div class="auf-neu">
         <label>Wer bekommt die Aufgabe? <select id="auf-vw-empfaenger"><option value="">bitte wählen …</option></select></label>
-        <label>Kinder und Enkel von … <input type="search" id="auf-vw-person" placeholder="Person im Bestand suchen" autocomplete="off"></label>
+        <label>Was soll gemacht werden? <select id="auf-vw-vorlage"><option value="kinder_enkel">Kinder und Enkel eintragen</option><option value="person_angaben">Angaben zur Person (Geburt, Hochzeit, Tod)</option><option value="frage">Freie Frage</option></select></label>
+        <label><span id="auf-vw-person-titel">Kinder und Enkel von … </span><input type="search" id="auf-vw-person" placeholder="Person im Bestand suchen" autocomplete="off"></label>
         <div id="auf-vw-person-treffer" class="auf-treffer-liste"></div>
         <label>Persönliche Nachricht <textarea id="auf-vw-text" rows="3" maxlength="1500" placeholder="Kannst du bitte deine Kinder und Enkel mit Geburtsdatum eintragen? …"></textarea></label>
         <label class="pruef-schalter"><input type="checkbox" id="auf-vw-push" checked> einmal als Mitteilung aufs Handy schicken</label>
@@ -1259,18 +1260,18 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=506"></script>
+<script src="hinweise.js?v=507"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=506"></script>
-<script src="erfassung.js?v=506"></script>
-<script src="bestand.js?v=506"></script>
-<script src="person.js?v=506"></script>
-<script src="export.js?v=506"></script>
-<script src="stammbaum.js?v=506"></script>
-<script src="import.js?v=506"></script>
-<script src="komfort.js?v=506"></script>
-<script src="chronik.js?v=506"></script>
-<script src="pruefung.js?v=506"></script>
-<script src="partezettel_ki.js?v=506"></script>
+<script src="grundlagen.js?v=507"></script>
+<script src="erfassung.js?v=507"></script>
+<script src="bestand.js?v=507"></script>
+<script src="person.js?v=507"></script>
+<script src="export.js?v=507"></script>
+<script src="stammbaum.js?v=507"></script>
+<script src="import.js?v=507"></script>
+<script src="komfort.js?v=507"></script>
+<script src="chronik.js?v=507"></script>
+<script src="pruefung.js?v=507"></script>
+<script src="partezettel_ki.js?v=507"></script>
 </body>
 </html>

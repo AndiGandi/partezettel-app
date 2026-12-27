@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 506
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 507
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 506
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 507
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -1506,7 +1506,7 @@ document.getElementById("kb-stat")?.addEventListener("click", (e) => {
 // Vorlage „kinder_enkel“: Kinder und Enkel der Bezugsperson eintragen. Die Antwort wird als Einreichung
 // gespeichert; erst der Eigentümer übernimmt sie (Zeile für Zeile) in den Bestand.
 // =====================================================================
-const AUF_VORLAGEN = { kinder_enkel: "Kinder und Enkel eintragen" };
+const AUF_VORLAGEN = { kinder_enkel: "Kinder und Enkel eintragen", person_angaben: "Angaben zur Person", frage: "Freie Frage" };   // v507: zwei Vorlagen mehr
 const AUF_STATUS = { offen: "📋 offen", eingereicht: "📨 eingereicht", erledigt: "✓ übernommen", zurueckgezogen: "zurückgezogen" };
 const AUF_STANDARD_TEXT = "Kannst du bitte deine Kinder und Enkel mit Geburtsdatum eintragen? Was schon bekannt ist, steht bereits drin – bitte nur ergänzen oder korrigieren. Danke!";
 let aufListe = [], aufKonten = new Map(), aufBezug = null;
@@ -1606,6 +1606,8 @@ function aufKindBlockHtml(k) {
 }
 async function aufgabeFormularZeigen(a) {
   if (typeof personenCacheGeladen !== "undefined" && !personenCacheGeladen && typeof loadPersonen === "function") { try { await loadPersonen(); } catch {} }
+  if (a.vorlage === "person_angaben") return aufFormularPerson(a);   // v507
+  if (a.vorlage === "frage") return aufFormularFrage(a);
   const bezug = aufPerson(a.person_id);
   // Vorbelegen: frühere Antwort, sonst der Bestand
   let kinder = a.antwort?.kinder;
@@ -1704,7 +1706,7 @@ async function aufgabenVerwaltungLaden() {
     const n = (x.antwort?.kinder || []).reduce((s, k) => s + 1 + (k.enkel || []).length, 0);
     return `<div class="auf-vw-eintrag auf-vw--${x.status}">
       <div><strong>${escapeHtml(wer)}</strong> · ${escapeHtml(AUF_VORLAGEN[x.vorlage] || x.vorlage)}${x.person_name ? ` · ${escapeHtml(x.person_name)}` : ""}
-      <br><span class="capture-status">${AUF_STATUS[x.status] || x.status} · ${gvZeit(x.eingereicht_am || x.erstellt_am, true)}${x.status === "eingereicht" ? ` · ${n} Zeilen` : ""}${x.pruef_notiz ? ` · ${escapeHtml(x.pruef_notiz)}` : ""}</span></div>
+      <br><span class="capture-status">${AUF_STATUS[x.status] || x.status} · ${gvZeit(x.eingereicht_am || x.erstellt_am, true)}${x.status === "eingereicht" && x.vorlage === "kinder_enkel" ? ` · ${n} Zeilen` : ""}${x.pruef_notiz ? ` · ${escapeHtml(x.pruef_notiz)}` : ""}</span></div>
       <div class="auf-vw-knoepfe">
         ${x.status === "eingereicht" ? `<button type="button" class="btn btn--primary" data-auf-pruefen="${x.id}">Prüfen &amp; übernehmen</button>` : ""}
         ${x.status === "offen" ? `<button type="button" class="btn btn--ghost" data-auf-push="${x.id}">🔔 Mitteilen</button><button type="button" class="btn btn--ghost" data-auf-zurueck="${x.id}">Zurückziehen</button>` : ""}
@@ -1736,18 +1738,22 @@ function aufBezugSucheEinrichten() {
     const b = e.target.closest("[data-auf-p]"); if (!b) return;
     aufBezug = aufPerson(b.dataset.aufP); inp.value = aufName(aufBezug) + aufJahre(aufBezug); inp.classList.add("auf-gewaehlt"); box.innerHTML = "";
     const n = aufKinderVon(aufBezug.id).length;
-    aufVwMeldung(`${aufName(aufBezug)}: ${n} Kinder im Bestand.`);
+    const vl = document.getElementById("auf-vw-vorlage")?.value;
+    aufVwMeldung(vl === "person_angaben" ? `${aufName(aufBezug)}: ${aufFamilienVon(aufBezug.id).length} Ehen/Partnerschaften im Bestand.` : vl === "frage" ? "" : `${aufName(aufBezug)}: ${n} Kinder im Bestand.`);
   });
 }
 async function aufgabeAnlegen() {
   const emp = document.getElementById("auf-vw-empfaenger")?.value, text = document.getElementById("auf-vw-text")?.value.trim();
+  const vorlage = document.getElementById("auf-vw-vorlage")?.value || "kinder_enkel";
   if (!emp) return aufVwMeldung("Bitte wählen, wer die Aufgabe bekommt.", true);
-  if (!aufBezug) return aufVwMeldung("Bitte die Person aus dem Bestand wählen, deren Kinder eingetragen werden sollen.", true);
-  const { data, error } = await sb.from("aufgaben").insert({ empfaenger: emp, person_id: aufBezug.id, person_name: aufName(aufBezug), vorlage: "kinder_enkel", nachricht: text || AUF_STANDARD_TEXT }).select("id").single();
-  if (error) return aufVwMeldung(`Anlegen ging nicht: ${error.message}`, true);
+  if (vorlage === "frage" && !text) return aufVwMeldung("Bitte die Frage ins Feld „Nachricht“ schreiben.", true);
+  if (vorlage !== "frage" && !aufBezug) return aufVwMeldung("Bitte die Person aus dem Bestand wählen.", true);
+  const standard = vorlage === "person_angaben" ? `Kannst du bitte die Angaben zu ${aufName(aufBezug)} prüfen und ergänzen – vor allem das Hochzeitsdatum? Was schon bekannt ist, steht bereits drin. Danke!` : AUF_STANDARD_TEXT;
+  const { data, error } = await sb.from("aufgaben").insert({ empfaenger: emp, person_id: aufBezug?.id || null, person_name: aufBezug ? aufName(aufBezug) : null, vorlage, nachricht: text || standard }).select("id").single();
+  if (error) return aufVwMeldung(/vorlage_check/.test(error.message || "") ? "Diese Vorlage kennt die Datenbank noch nicht – bitte SQL Paket 26 ausführen." : `Anlegen ging nicht: ${error.message}`, true);
   aufVwMeldung("📋 Aufgabe angelegt.");
   if (document.getElementById("auf-vw-push")?.checked) await aufMitteilen(data.id);
-  document.getElementById("auf-vw-person").value = ""; aufBezug = null;
+  document.getElementById("auf-vw-person").value = ""; document.getElementById("auf-vw-text").value = ""; aufBezug = null;
   await aufgabenVerwaltungLaden();
 }
 
@@ -1776,6 +1782,8 @@ function aufFamilienWahlHtml(elternId, schluessel, anderer) {
 async function aufgabePruefen(id) {
   const a = aufListe.find((x) => x.id === id); if (!a) return;
   if (!personenCacheGeladen && typeof loadPersonen === "function") { try { await loadPersonen(); } catch {} }
+  if (a.vorlage === "person_angaben") return aufPruefenPerson(a);   // v507
+  if (a.vorlage === "frage") return aufPruefenFrage(a);
   const bezug = aufPerson(a.person_id);
   if (!bezug) { zeigeToast?.("Die Bezugsperson gibt es nicht mehr im Bestand."); return; }
   const wer = aufKonten.get(a.empfaenger)?.anzeigename || "?";
@@ -1887,5 +1895,164 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.aufLoeschen) { if (confirm("Aufgabe endgültig löschen?")) void sb.from("aufgaben").delete().eq("id", t.dataset.aufLoeschen).then(aufgabenVerwaltungLaden); }
 });
 document.querySelector('[data-pruefen-zu="aufgaben-box"]')?.addEventListener("click", () => { aufBezugSucheEinrichten(); void aufgabenVerwaltungLaden(); });
+document.getElementById("auf-vw-vorlage")?.addEventListener("change", (e) => {   // v507
+  const v = e.target.value, lab = document.getElementById("auf-vw-person-titel"), txt = document.getElementById("auf-vw-text");
+  if (lab) lab.textContent = v === "person_angaben" ? "Angaben zu … " : v === "frage" ? "Zu welcher Person? (freiwillig) " : "Kinder und Enkel von … ";
+  if (txt) txt.placeholder = v === "frage" ? "Deine Frage, z. B. Wie hieß der Hof in Innerberg?" : v === "person_angaben" ? "Leer lassen für: Kannst du bitte die Angaben … prüfen und ergänzen – vor allem das Hochzeitsdatum?" : "Kannst du bitte deine Kinder und Enkel mit Geburtsdatum eintragen? …";
+});
 document.getElementById("auf-vw-senden")?.addEventListener("click", () => void aufgabeAnlegen());
 document.getElementById("auf-vw-laden")?.addEventListener("click", () => void aufgabenVerwaltungLaden());
+
+// ---------- v507: Vorlage „Angaben zur Person“ (Geburt, Tod, Hochzeitsdaten je Familie) ----------
+function aufFamDatumText(f) {
+  if (f?.beginn) { const [y, m, d] = String(f.beginn).slice(0, 10).split("-"); return `${d}.${m}.${y}`; }
+  return f?.beginn_jahr ? String(f.beginn_jahr) : "";
+}
+function aufTodText(p) {
+  if (p?.sterbedatum) { const [y, m, d] = String(p.sterbedatum).slice(0, 10).split("-"); return `${d}.${m}.${y}`; }
+  return p?.sterbejahr ? String(p.sterbejahr) : "";
+}
+function aufFamTitel(f) { return f.familientyp === "Partnerschaft" ? "zusammen seit" : "Hochzeit am"; }
+async function aufFormularPerson(a) {
+  const p = aufPerson(a.person_id);
+  if (!p) { zeigeToast?.("Diese Person gibt es nicht mehr im Bestand."); return; }
+  const alt = a.antwort || {};
+  const fams = aufFamilienVon(p.id);
+  const lebend = typeof personVermutlichLebend === "function" ? personVermutlichLebend(p) : !p.sterbedatum && !p.sterbejahr;
+  const altFam = new Map((alt.familien || []).map((x) => [x.id, x]));
+  const f = komfortFenster(`<h3>📋 Angaben zu ${escapeHtml(aufName(p))}</h3>
+    ${a.nachricht ? `<p class="auf-nachricht">${escapeHtml(a.nachricht)}</p>` : ""}
+    <p class="capture-status">Was schon bekannt ist, steht bereits drin – bitte ergänzen oder korrigieren. Datum als TT.MM.JJJJ oder nur das Jahr. Alles wird geprüft, bevor es in den Stammbaum kommt.</p>
+    <form class="auf-form" novalidate>
+      <fieldset class="auf-kind"><div class="auf-felder auf-felder--person">
+        <label>Geboren am<input type="text" data-f="geburt" inputmode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" value="${escapeHtml(alt.geburt ?? aufDatumText(p))}"></label>
+        ${!lebend || alt.tod ? `<label>Gestorben am<input type="text" data-f="tod" inputmode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" value="${escapeHtml(alt.tod ?? aufTodText(p))}"></label>` : ""}
+      </div></fieldset>
+      ${fams.map((fam) => { const w = altFam.get(fam.id) || {}; return `<fieldset class="auf-kind" data-fam-id="${escapeHtml(fam.id)}">
+        <p class="auf-enkel-titel"><strong>${escapeHtml(fam.familientyp === "Partnerschaft" ? "Partnerschaft" : "Ehe")} ${escapeHtml(aufFamilieText(fam, p.id))}</strong></p>
+        <div class="auf-felder auf-felder--person">
+          <label>${aufFamTitel(fam)}<input type="text" data-f="datum" inputmode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" value="${escapeHtml(w.datum ?? aufFamDatumText(fam))}"></label>
+          <label>Ort / Kirche (freiwillig)<input type="text" data-f="ort" autocomplete="off" value="${escapeHtml(w.ort || "")}"></label>
+        </div></fieldset>`; }).join("")}
+      ${fams.length ? "" : '<p class="capture-status">Zu dieser Person ist noch keine Ehe eingetragen – Partner und Hochzeitsdatum bitte unten bei „Noch etwas dazu?“ hinschreiben.</p>'}
+      <label class="auf-bemerkung">Noch etwas dazu? (freiwillig)<textarea data-f="bemerkung" rows="3" maxlength="1500">${escapeHtml(alt.bemerkung || "")}</textarea></label>
+      <p class="form-message auf-meldung"></p>
+      <div class="tour-knoepfe"><button type="button" class="btn btn--ghost" data-auf-zu>Abbrechen</button><button type="submit" class="btn btn--primary">📨 Speichern und absenden</button></div>
+    </form>`, { klasse: "komfort-fenster--aufgabe auf-fenster" });
+  const form = f.querySelector("form"), meldung = f.querySelector(".auf-meldung");
+  f.querySelector("[data-auf-zu]").addEventListener("click", () => komfortFensterZu());
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault(); meldung.textContent = "";
+    f.querySelectorAll(".auf-fehler").forEach((x) => x.classList.remove("auf-fehler"));
+    const felder = [...form.querySelectorAll('[data-f="geburt"],[data-f="tod"],[data-f="datum"]')];
+    const falsch = felder.find((x) => !aufDatumLesen(x.value).ok);
+    if (falsch) { falsch.classList.add("auf-fehler"); falsch.focus(); meldung.textContent = "Das Datum bitte so schreiben: 12.03.1965 (oder nur das Jahr)."; return; }
+    const v = (sel) => form.querySelector(sel)?.value.trim() ?? "";
+    const antwort = { version: 1, geburt: v('[data-f="geburt"]'), ...(form.querySelector('[data-f="tod"]') ? { tod: v('[data-f="tod"]') } : {}),
+      familien: [...form.querySelectorAll("[data-fam-id]")].map((fs) => ({ id: fs.dataset.famId, datum: fs.querySelector('[data-f="datum"]').value.trim(), ort: fs.querySelector('[data-f="ort"]').value.trim() })),
+      bemerkung: v('[data-f="bemerkung"]') };
+    await aufAbsenden(a, antwort, form, meldung);
+  });
+}
+// Gemeinsames Absenden (v507)
+async function aufAbsenden(a, antwort, form, meldung) {
+  const knopf = form.querySelector("[type=submit]"); knopf.disabled = true; const t = knopf.textContent; knopf.textContent = "… wird gesendet";
+  const { error } = await sb.from("aufgaben").update({ antwort, status: "eingereicht" }).eq("id", a.id);
+  knopf.disabled = false; knopf.textContent = t;
+  if (error) { meldung.textContent = istNetzFehler?.(error) ? "Ohne Internet geht das Absenden nicht – bitte später nochmals." : `Speichern ging nicht: ${error.message}`; return; }
+  komfortFenster(`<h3>Danke! 🙏</h3><p>Deine Angaben sind angekommen und werden durchgesehen.</p><p class="capture-status">Bis dahin kannst du sie unter ⚙ Konto › Meine Aufgaben noch ändern.</p><div class="tour-knoepfe"><button type="button" class="btn btn--primary" data-auf-ok>Schließen</button></div>`, { klasse: "komfort-fenster--aufgabe" })
+    .querySelector("[data-auf-ok]").addEventListener("click", () => komfortFensterZu());
+  void aufgabenKontoZeigen();
+}
+async function aufPruefenPerson(a) {
+  const p = aufPerson(a.person_id);
+  if (!p) { zeigeToast?.("Die Person gibt es nicht mehr im Bestand."); return; }
+  const wer = aufKonten.get(a.empfaenger)?.anzeigename || "?", x = a.antwort || {};
+  const zeilen = [];   // {ziel:"person"|"familie", id, feld, alt, neu, label}
+  const vgl = (ziel, id, feld, label, alt, neu) => { if (neu && neu !== alt && (aufDatumLesen(neu).datum || aufDatumLesen(neu).jahr)) zeilen.push({ ziel, id, feld, label, alt, neu }); };
+  vgl("person", p.id, "geburt", "Geboren", aufDatumText(p), x.geburt);
+  if ("tod" in x) vgl("person", p.id, "tod", "Gestorben", aufTodText(p), x.tod);
+  const fams = new Map(aufFamilienVon(p.id).map((f) => [f.id, f]));
+  const orte = [];
+  for (const w of x.familien || []) {
+    const fam = fams.get(w.id); if (!fam) continue;
+    const lbl = `${fam.familientyp === "Partnerschaft" ? "Partnerschaft" : "Hochzeit"} ${aufFamilieText(fam, p.id)}`;
+    vgl("familie", fam.id, "datum", lbl, aufFamDatumText(fam), w.datum);
+    if (w.ort) orte.push({ fam, lbl, ort: w.ort });
+  }
+  const html = zeilen.map((z, i) => `<label class="auf-p-zeile"><input type="checkbox" data-z="${i}" checked> ${escapeHtml(z.label)}: <s>${escapeHtml(z.alt || "–")}</s> → <b>${escapeHtml(z.neu)}</b>
+      ${z.ziel === "familie" && fams.get(z.id)?.familientyp === "Eltern" ? `<span class="auf-p-eltern"><input type="checkbox" data-ehe="${i}" checked> als Ehe eintragen</span>` : ""}</label>`).join("")
+    + orte.map((o, i) => `<label class="auf-p-zeile"><input type="checkbox" data-ort="${i}" checked> ${escapeHtml(o.lbl)} – Ort: <b>${escapeHtml(o.ort)}</b> <span class="capture-status">(in die Familien-Notiz)</span></label>`).join("");
+  const f = komfortFenster(`<h3>📨 ${escapeHtml(wer)}: Angaben zu ${escapeHtml(aufName(p))}</h3>
+    <p class="capture-status">${aufJahre(p)} · eingereicht ${gvZeit(a.eingereicht_am || a.erstellt_am, true)}. Angehakt wird übernommen.</p>
+    ${x.bemerkung ? `<p class="auf-nachricht">💬 ${escapeHtml(x.bemerkung)}</p>` : ""}
+    <div class="auf-pruefen">${html || '<p class="capture-status">✓ Keine Abweichungen zum Bestand.</p>'}</div>
+    <label class="auf-bemerkung">Notiz für dich (freiwillig)<input type="text" id="auf-p-notiz" maxlength="300"></label>
+    <p class="form-message auf-meldung"></p>
+    <div class="tour-knoepfe"><button type="button" class="btn btn--ghost" data-auf-zu>Abbrechen</button><button type="button" class="btn btn--ghost" data-auf-person>Person öffnen</button><button type="button" class="btn btn--primary" data-auf-uebernehmen>✓ ${html ? "Angehakte übernehmen" : "Als erledigt markieren"}</button></div>`, { klasse: "komfort-fenster--aufgabe auf-fenster" });
+  const meldung = f.querySelector(".auf-meldung");
+  f.querySelector("[data-auf-zu]").addEventListener("click", () => komfortFensterZu());
+  f.querySelector("[data-auf-person]").addEventListener("click", () => { komfortFensterZu(); openPersonDetail(p.id); });
+  f.querySelector("[data-auf-uebernehmen]").addEventListener("click", async (ev) => {
+    ev.currentTarget.disabled = true; let n = 0;
+    try {
+      const updP = {}, updF = new Map();
+      zeilen.forEach((z, i) => {
+        if (!f.querySelector(`[data-z="${i}"]`)?.checked) return;
+        const d = aufDatumLesen(z.neu); n++;
+        if (z.feld === "geburt") Object.assign(updP, { geburtsdatum: d.datum, geburtsjahr: d.jahr });
+        else if (z.feld === "tod") Object.assign(updP, { sterbedatum: d.datum, sterbejahr: d.jahr });
+        else { const u = updF.get(z.id) || {}; Object.assign(u, { beginn: d.datum, beginn_jahr: d.datum ? null : d.jahr }); if (f.querySelector(`[data-ehe="${i}"]`)?.checked) u.familientyp = "Ehe"; updF.set(z.id, u); }
+      });
+      orte.forEach((o, i) => {
+        if (!f.querySelector(`[data-ort="${i}"]`)?.checked) return; n++;
+        const u = updF.get(o.fam.id) || {};
+        u.notiz = [o.fam.notiz, `${o.fam.familientyp === "Partnerschaft" ? "Ort" : "Hochzeit in"}: ${o.ort} (laut ${wer})`].filter(Boolean).join("\n");
+        updF.set(o.fam.id, u);
+      });
+      if (Object.keys(updP).length) { const { error } = await sb.from("personen").update(updP).eq("id", p.id); if (error) throw error; }
+      for (const [id, u] of updF) { const { error } = await sb.from("familien").update(u).eq("id", id); if (error) throw error; }
+      const { error } = await sb.from("aufgaben").update({ status: "erledigt", pruef_notiz: [f.querySelector("#auf-p-notiz").value.trim(), `${n} übernommen`].filter(Boolean).join(" · ") }).eq("id", a.id);
+      if (error) throw error;
+      komfortFensterZu(); zeigeToast?.(`✓ ${n} Angaben übernommen`);
+      try { await loadPersonen(); } catch {}
+      await aufgabenVerwaltungLaden();
+    } catch (err) { ev.currentTarget.disabled = false; meldung.textContent = `Abgebrochen: ${err.message || err}`; }
+  });
+}
+
+// ---------- v507: Vorlage „Freie Frage“ ----------
+function aufFormularFrage(a) {
+  const f = komfortFenster(`<h3>📋 Eine Frage an dich</h3>
+    <p class="auf-nachricht">${escapeHtml(a.nachricht || "")}</p>
+    ${a.person_name ? `<p class="capture-status">Es geht um ${escapeHtml(a.person_name)}.</p>` : ""}
+    <form class="auf-form" novalidate>
+      <label class="auf-bemerkung">Deine Antwort<textarea data-f="text" rows="6" maxlength="4000">${escapeHtml(a.antwort?.text || "")}</textarea></label>
+      <p class="form-message auf-meldung"></p>
+      <div class="tour-knoepfe"><button type="button" class="btn btn--ghost" data-auf-zu>Abbrechen</button><button type="submit" class="btn btn--primary">📨 Absenden</button></div>
+    </form>`, { klasse: "komfort-fenster--aufgabe auf-fenster" });
+  const form = f.querySelector("form"), meldung = f.querySelector(".auf-meldung");
+  f.querySelector("[data-auf-zu]").addEventListener("click", () => komfortFensterZu());
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = form.querySelector('[data-f="text"]').value.trim();
+    if (!text) { meldung.textContent = "Bitte eine Antwort schreiben – auch „weiß ich nicht“ hilft."; return; }
+    await aufAbsenden(a, { version: 1, text }, form, meldung);
+  });
+}
+function aufPruefenFrage(a) {
+  const wer = aufKonten.get(a.empfaenger)?.anzeigename || "?";
+  const f = komfortFenster(`<h3>📨 ${escapeHtml(wer)} antwortet</h3>
+    <p class="capture-status">Frage${a.person_name ? ` zu ${escapeHtml(a.person_name)}` : ""}: ${escapeHtml(a.nachricht || "")}</p>
+    <p class="auf-nachricht">${escapeHtml(a.antwort?.text || "")}</p>
+    <p class="capture-status">Übernommen wird hier nichts automatisch – trag ein, was passt.</p>
+    <label class="auf-bemerkung">Notiz für dich (freiwillig)<input type="text" id="auf-p-notiz" maxlength="300"></label>
+    <div class="tour-knoepfe"><button type="button" class="btn btn--ghost" data-auf-zu>Schließen</button>${a.person_id && aufPerson(a.person_id) ? '<button type="button" class="btn btn--ghost" data-auf-person>Person öffnen</button>' : ""}<button type="button" class="btn btn--primary" data-auf-fertig>✓ Erledigt</button></div>`, { klasse: "komfort-fenster--aufgabe auf-fenster" });
+  f.querySelector("[data-auf-zu]").addEventListener("click", () => komfortFensterZu());
+  f.querySelector("[data-auf-person]")?.addEventListener("click", () => { komfortFensterZu(); openPersonDetail(a.person_id); });
+  f.querySelector("[data-auf-fertig]").addEventListener("click", async () => {
+    const { error } = await sb.from("aufgaben").update({ status: "erledigt", pruef_notiz: f.querySelector("#auf-p-notiz").value.trim() || null }).eq("id", a.id);
+    if (error) { zeigeToast?.(error.message); return; }
+    komfortFensterZu(); await aufgabenVerwaltungLaden();
+  });
+}

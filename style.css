@@ -2777,3 +2777,4 @@ div.tb-namenstag > p { margin: 0; }
 .auf-p-diff label { display: block; font-size: .92em; }
 .auf-p-eltern { font-size: .9em; margin-top: .2rem; }
 .auf-p-dub { color: #8a5a00; font-size: .9em; margin-top: .2rem; }
+.auf-felder--person label { display: flex; flex-direction: column; font-size: .9em; gap: .2rem; }
