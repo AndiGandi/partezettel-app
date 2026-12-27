@@ -1,5 +1,5 @@
 // Familienspuren – Personenansicht und Bearbeiten: Felder, Fotos, Gruppenfoto, Sprachnotizen, Familie, Löschen
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 512
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 514
 
 // ==========================================================
 // PERSON-DETAIL / BEARBEITEN
@@ -3656,15 +3656,27 @@ async function loadDetailFamilie(personId) {
       .localeCompare(personenAuswahlText(childB || { vorname: "", nachname: "" }), "de", { sensitivity: "base" });
   });
 
+  // v514: Beziehungstyp gilt je Familie (für beide Partner). Ist diese Person über eine andere Familie
+  // leiblicher Elternteil, ist das Kind nur für den Partner ein Stiefkind → hier nur einmal als eigenes Kind zeigen.
+  const NICHT_LEIBLICH = ["Stiefkind", "Pflegekind", "adoptiert"];
+  const leiblichIds = new Set(childLinksForPerson.filter((x) => !NICHT_LEIBLICH.includes(x.beziehungstyp)).map((x) => x.kind_id));
+  const typText = (link, kind) => {
+    const t = link.beziehungstyp;
+    if (!t || t === "biologisch") return "";
+    const w = kind?.geschlecht === "weiblich" ? "tochter" : kind?.geschlecht === "männlich" ? "sohn" : "kind";
+    const vor = t === "Stiefkind" ? "Stief" : t === "Pflegekind" ? "Pflege" : t === "adoptiert" ? "Adoptiv" : null;
+    return vor ? ` — ${vor}${w}` : ` — ${t}`;
+  };
   for (const link of childLinksForPerson) {
     const child = childPersonMap.get(link.kind_id);
+    if (NICHT_LEIBLICH.includes(link.beziehungstyp) && leiblichIds.has(link.kind_id)) continue;   // v514: eigenes Kind nur einmal
     if (!child) {
       debugLog(`⚠️ Kind ${link.kind_id} ist verknüpft, aber der Personendatensatz konnte nicht geladen werden.`);
       continue;
     }
     const div = document.createElement("div");
     div.className = "detail-media-item familie-item";
-    div.innerHTML = `<span class="beziehung-text" role="button" tabindex="0" title="Personendaten öffnen">${personenAuswahlText(child)}${link.beziehungstyp && link.beziehungstyp !== "biologisch" ? ` — ${link.beziehungstyp}` : ""}</span><button class="del-btn" title="Kind-Verknüpfung löschen">🗑️</button>`;
+    div.innerHTML = `<span class="beziehung-text" role="button" tabindex="0" title="Personendaten öffnen">${personenAuswahlText(child)}${typText(link, child)}</span><button class="del-btn" title="Kind-Verknüpfung löschen">🗑️</button>`;
     const childNameEl = div.querySelector(".beziehung-text");
     const openChild = async (event) => { if (event) event.stopPropagation(); await openPersonDetail(child.id); };
     childNameEl.addEventListener("click", openChild);
@@ -3703,8 +3715,8 @@ async function loadDetailFamilie(personId) {
     return !!otherId;
   });
   if (!validPartnerFamilies.length) {
-    familySelect.appendChild(new Option("— keine Partnerschaft vorhanden —", ""));
-    familySelect.disabled = true;
+    familySelect.appendChild(new Option("— nur diese Person (anderer Elternteil unbekannt) —", "allein"));   // v514
+    familySelect.disabled = false;
   } else {
     familySelect.disabled = false;
     familySelect.appendChild(new Option(
@@ -3722,6 +3734,7 @@ async function loadDetailFamilie(personId) {
     // ausgewählt. Bei mehreren Partnerschaften muss der Benutzer das Paar
     // ausdrücklich auswählen. Andere Personen/Familien erscheinen hier nie.
     if (validPartnerFamilies.length === 1) familySelect.value = validPartnerFamilies[0].id;
+    familySelect.appendChild(new Option("— nur diese Person (anderer Elternteil unbekannt) —", "allein"));   // v514
   }
 }
 
@@ -4157,7 +4170,12 @@ document.getElementById("d-add-kind-btn").addEventListener("click", async () => 
       familiePartnerIds(f, currentDetailPersonId)[0]
     );
     const preferredPartnerId = document.getElementById("d-kind-partner-family").value || null;
-    if (preferredPartnerId) familie = validPartnerFamilies.find((f) => f.id === preferredPartnerId) || null;
+    const einzelFamilie = async (pid) => {   // v514: vorhandene Ein-Eltern-Familie wiederverwenden
+      const { data } = await sb.from("familien").select("*").eq("partner_a_id", pid);
+      return (data || []).find((f) => !f.partner_b_id) || await findeOderErstelleFamilie(pid, null, "Eltern");
+    };
+    if (preferredPartnerId === "allein") familie = await einzelFamilie(currentDetailPersonId);
+    if (!familie && preferredPartnerId) familie = validPartnerFamilies.find((f) => f.id === preferredPartnerId) || null;
     if (!familie && validPartnerFamilies.length === 1) familie = validPartnerFamilies[0];
     if (!familie && validPartnerFamilies.length > 1) {
       msg.textContent = "Bitte die Partnerschaft auswählen, zu der das Kind gehört.";
@@ -4167,8 +4185,30 @@ document.getElementById("d-add-kind-btn").addEventListener("click", async () => 
       // Keine Partnerschaft vorhanden: Einzel-Elternfamilie anlegen, wie bisher.
       familie = await findeOderErstelleFamilie(currentDetailPersonId, null, "Eltern");
     }
-    await addKindZuFamilie(familie.id, kindId, document.getElementById("d-kind-typ").value || "biologisch");
+    const kindTyp = document.getElementById("d-kind-typ").value || "biologisch";
+    await addKindZuFamilie(familie.id, kindId, kindTyp);
     msg.textContent = "Kind hinzugefügt ✓";
+    // v514: Stiefkind in einer Ehe → ist der Partner der leibliche Elternteil? Dann dort als eigenes Kind eintragen
+    const partnerId = familiePartnerIds(familie, currentDetailPersonId)[0];
+    if (kindTyp === "Stiefkind" && partnerId) {
+      const { data: famP } = await sb.from("familien").select("id").or(`partner_a_id.eq.${partnerId},partner_b_id.eq.${partnerId}`);
+      const famIds = (famP || []).map((f) => f.id);
+      const { data: links } = famIds.length ? await sb.from("familien_kinder").select("familie_id, beziehungstyp").eq("kind_id", kindId).in("familie_id", famIds) : { data: [] };
+      const schonLeiblich = (links || []).some((l) => !["Stiefkind", "Pflegekind", "adoptiert"].includes(l.beziehungstyp));
+      if (!schonLeiblich) {
+        const finde = (id) => (personenCache || []).find((p) => p.id === id) || null;
+        const partner = finde(partnerId), kind = finde(kindId);
+        const pName = partner ? [partner.vorname, partner.nachname].filter(Boolean).join(" ") : "der Partner";
+        const kName = kind ? kind.vorname || "das Kind" : "das Kind";
+        const rolle = partner?.geschlecht === "weiblich" ? "die leibliche Mutter" : "der leibliche Vater";
+        const wort = kind?.geschlecht === "weiblich" ? "Tochter" : kind?.geschlecht === "männlich" ? "Sohn" : "Kind";
+        if (confirm(`Ist ${pName} ${rolle} von ${kName}?\n\nDann wird ${kName} bei ${pName} als leibliche(r) ${wort} eingetragen. Der andere leibliche Elternteil muss dafür nicht bekannt sein.`)) {
+          const f = await einzelFamilie(partnerId);
+          await addKindZuFamilie(f.id, kindId, "biologisch");
+          msg.textContent = `Kind hinzugefügt ✓ – bei ${pName} als ${wort} eingetragen`;
+        }
+      }
+    }
     document.getElementById("d-kind-person").value = "";
     await loadDetailFamilie(currentDetailPersonId);
   } catch (err) { msg.textContent = `Fehler: ${err.message}`; }

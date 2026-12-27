@@ -1,5 +1,5 @@
 // Familienspuren – Häuser: Häuserbuch mit Foto, Besitzern und Bewohnern (ab v506)
-// Teil der App-Logik. Reihenfolge der Dateien siehe index.html. Version 512
+// Teil der App-Logik. Reihenfolge der Dateien siehe index.html. Version 514
 //
 // Die Häuser selbst gibt es schon seit dem Hausblätter-Import (Tabelle „haeuser“, Bewohner über „person_stationen“).
 // Paket 24 ergänzt je Haus: adresse, foto_pfad, hausgeschichte (Abschrift, eine Zeile je Eintrag), haus_quelle, verknuepfungen.
