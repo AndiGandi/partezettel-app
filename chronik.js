@@ -1889,7 +1889,7 @@ function allgSucheRendern(erg, ziel, eingabe) {
   ziel.innerHTML = `
     <p class="chr-suche-summe">${teile.length ? teile.join(" · ") : "Nichts gefunden."}${erg.hinweise.length ? `<br><small>Gesucht: ${chrEsc(erg.hinweise.join(" · "))}</small>` : ""}</p>
     ${n ? `<ul class="chr-suche-liste">${erg.personen.slice(0, MAX).map((r) => `<li>${chrLink(r.p)}${r.fundstellen.filter((f) => f.lab !== "Name").map((f) => `<div class="chr-suche-fund"><span>${chrEsc(f.lab)}:</span> ${f.v.length ? allgAusschnitt(f.orig, f.v) : chrEsc(f.orig)}</div>`).join("")}</li>`).join("")}</ul>${n > MAX ? `<p class="chr-suche-summe"><small>Die ersten ${MAX} von ${chrZahl(n)} – Suche genauer eingrenzen, z. B. mit einem Jahr.</small></p>` : ""}` : ""}
-    ${h ? `<h4>Häuser</h4><ul class="chr-suche-liste">${erg.haeuser.map((x) => `<li>🏠 ${chrEsc([x.ort, x.nummer].filter(Boolean).join(" "))}${x.name ? ` – ${chrEsc(x.name)}` : ""}</li>`).join("")}</ul>` : ""}
+    ${h ? `<h4>Häuser</h4><ul class="chr-suche-liste">${erg.haeuser.map((x) => `<li><button type="button" class="wohnort-haus--link" data-haus-oeffnen="${chrEsc(x.id)}">🏠 ${chrEsc([x.ort, x.nummer].filter(Boolean).join(" "))}${x.name ? ` – ${chrEsc(x.name)}` : ""}</button></li>`).join("")}</ul>` : ""}
     ${e ? `<h4>Zeitgeschehen</h4><ul class="chr-suche-liste">${erg.ereignisse.map((x) => `<li><b>${x.jahr}</b> ${x.quelle === "B" ? "⛪ " : ""}${chrEsc(x.text)}</li>`).join("")}</ul>` : ""}`;
 }
 

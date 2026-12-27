@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 507
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 510
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 507
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 510
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -1536,6 +1536,36 @@ function aufDatumLesen(text) {
   if (m && +m[1] > 1500 && +m[1] <= new Date().getFullYear()) return { datum: null, jahr: +m[1], ok: true };
   return { datum: null, jahr: null, ok: false };
 }
+// v508: Datum wie überall in der App als Auswahl Tag / Monat / Jahr (keine Tippfehler)
+function aufDatumHtml(feld, wert, label = "") {
+  const t = String(wert || "").trim();
+  let d = "", m = "", y = "";
+  let r = t.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/);
+  if (r) { d = r[1].padStart(2, "0"); m = r[2].padStart(2, "0"); y = r[3]; }
+  else if ((r = t.match(/(\d{4})$/))) y = r[1];
+  const opt = (v, txt, sel) => `<option value="${v}" ${sel ? "selected" : ""}>${txt}</option>`;
+  const tage = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0"));
+  const jahre = []; for (let j = new Date().getFullYear(); j >= 1600; j--) jahre.push(String(j));
+  return `<div class="date-parts date-parts--with-year auf-datum" data-f="${feld}" role="group" ${label ? `aria-label="${escapeHtml(label)}"` : ""}>
+    <select data-teil="tag" aria-label="Tag">${opt("", "Tag", !d)}${tage.map((v) => opt(v, String(+v), v === d)).join("")}</select>
+    <select data-teil="monat" aria-label="Monat">${opt("", "Monat", !m)}${MONATE.map((n, i) => { const v = String(i + 1).padStart(2, "0"); return opt(v, n, v === m); }).join("")}</select>
+    <select data-teil="jahr" aria-label="Jahr">${opt("", "Jahr", !y)}${jahre.map((v) => opt(v, v, v === y)).join("")}</select>
+  </div>`;
+}
+// liefert „TT.MM.JJJJ“, „JJJJ“, „“ – oder „?“ wenn unvollständig (Tag/Monat ohne Jahr, Tag ohne Monat)
+function aufDatumWert(el) {
+  if (!el) return "";
+  if (el.tagName === "INPUT") return el.value.trim();
+  const g = (t) => el.querySelector(`[data-teil="${t}"]`)?.value || "";
+  const d = g("tag"), m = g("monat"), y = g("jahr");
+  if (!y) return d || m ? "?" : "";
+  if (d && !m) return "?";
+  return d && m ? `${d}.${m}.${y}` : y;
+}
+function aufDatumFehler(wert) {
+  if (wert === "?") return "Bitte beim Datum auch Monat und Jahr wählen – unbekannten Tag oder Monat einfach leer lassen.";
+  return aufDatumLesen(wert).ok ? "" : "Diesen Tag gibt es in dem Monat nicht – bitte das Datum prüfen.";
+}
 function aufPerson(id) { return (personenCache || []).find((p) => p.id === id) || null; }
 function aufFamilienVon(id) { return (familienAuswahlCache || []).filter((f) => f.partner_a_id === id || f.partner_b_id === id); }
 function aufKinderVon(id) {
@@ -1589,7 +1619,7 @@ function aufZeileHtml(z, art) {   // art: kind | enkel
       <input type="text" data-f="vorname" placeholder="Vorname" value="${escapeHtml(z.vorname || "")}" autocomplete="off">
       <input type="text" data-f="nachname" placeholder="Nachname" value="${escapeHtml(z.nachname || "")}" autocomplete="off">
       <input type="text" data-f="ledigenname" placeholder="geb. (bei Frauen)" value="${escapeHtml(z.ledigenname || "")}" autocomplete="off" ${w ? "" : 'class="auf-nur-w"'}>
-      <input type="text" data-f="geburt" placeholder="Geburtsdatum (TT.MM.JJJJ)" value="${escapeHtml(z.geburt || "")}" inputmode="numeric" autocomplete="off">
+      ${aufDatumHtml("geburt", z.geburt, "Geburtsdatum")}
       <select data-f="geschlecht"><option value="">Geschlecht …</option><option value="weiblich" ${w ? "selected" : ""}>weiblich</option><option value="männlich" ${z.geschlecht === "männlich" ? "selected" : ""}>männlich</option></select>
       ${z.id ? "" : `<input type="text" data-f="anderer" placeholder="${art === "kind" ? "anderer Elternteil (Mutter/Vater)" : "anderer Elternteil"}" value="${escapeHtml(z.anderer || "")}" autocomplete="off">`}
     </div>
@@ -1614,7 +1644,7 @@ async function aufgabeFormularZeigen(a) {
   if (!Array.isArray(kinder)) kinder = bezug ? aufKinderVon(bezug.id).map((k) => ({ ...aufAusPerson(k), enkel: aufKinderVon(k.id).map(aufAusPerson) })) : [];
   const f = komfortFenster(`<h3>📋 ${escapeHtml(AUF_VORLAGEN[a.vorlage] || "Aufgabe")}</h3>
     ${a.nachricht ? `<p class="auf-nachricht">${escapeHtml(a.nachricht)}</p>` : ""}
-    <p class="capture-status">Kinder von <strong>${escapeHtml(bezug ? aufName(bezug) : a.person_name || "?")}</strong>. Bitte Namen und Geburtsdatum ergänzen oder korrigieren; fehlende Kinder und Enkel mit ＋ hinzufügen. Alles wird geprüft, bevor es in den Stammbaum kommt.</p>
+    <p class="capture-status">Kinder von <strong>${escapeHtml(bezug ? aufName(bezug) : a.person_name || "?")}</strong>. Bitte Namen und Geburtsdatum ergänzen oder korrigieren (unbekannten Tag oder Monat leer lassen); fehlende Kinder und Enkel mit ＋ hinzufügen. Alles wird geprüft, bevor es in den Stammbaum kommt.</p>
     <form class="auf-form" novalidate>
       <div class="auf-kinder">${kinder.map(aufKindBlockHtml).join("")}</div>
       <button type="button" class="btn btn--secondary" data-auf-neu="kind">＋ Kind hinzufügen</button>
@@ -1641,7 +1671,7 @@ async function aufgabeFormularZeigen(a) {
   });
   const lies = (z) => {
     const v = (n) => z.querySelector(`[data-f=${n}]`)?.value?.trim() || "";
-    return { ...(z.dataset.id ? { id: z.dataset.id } : {}), vorname: v("vorname"), nachname: v("nachname"), ledigenname: v("ledigenname"), geburt: v("geburt"), geschlecht: v("geschlecht"), ...(z.dataset.id ? {} : { anderer: v("anderer") }) };
+    return { ...(z.dataset.id ? { id: z.dataset.id } : {}), vorname: v("vorname"), nachname: v("nachname"), ledigenname: v("ledigenname"), geburt: aufDatumWert(z.querySelector("[data-f=geburt]")), geschlecht: v("geschlecht"), ...(z.dataset.id ? {} : { anderer: v("anderer") }) };
   };
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1654,12 +1684,12 @@ async function aufgabeFormularZeigen(a) {
       if (!k.id && !k.vorname && !k.nachname && !k.geburt && !enkel.length) continue;   // leere neue Zeile
       for (const [z, x] of [[kz, k], ...enkel]) {
         if (!x.vorname) { fehler = fehler || [z.querySelector("[data-f=vorname]"), "Bitte einen Vornamen eintragen."]; }
-        else if (!aufDatumLesen(x.geburt).ok) { fehler = fehler || [z.querySelector("[data-f=geburt]"), "Das Geburtsdatum bitte so schreiben: 12.03.1965 (oder nur das Jahr)."]; }
+        else if (aufDatumFehler(x.geburt)) { fehler = fehler || [z.querySelector("[data-f=geburt]"), aufDatumFehler(x.geburt)]; }
         else if (!x.geschlecht) { fehler = fehler || [z.querySelector("[data-f=geschlecht]"), "Bitte weiblich oder männlich auswählen."]; }
       }
       kinderNeu.push({ ...k, enkel: enkel.map(([, x]) => x) });
     }
-    if (fehler) { fehler[0].classList.add("auf-fehler"); fehler[0].focus(); meldung.textContent = fehler[1]; return; }
+    if (fehler) { fehler[0].classList.add("auf-fehler"); (fehler[0].querySelector?.("select") || fehler[0]).focus(); meldung.textContent = fehler[1]; return; }
     const antwort = { version: 1, kinder: kinderNeu, bemerkung: form.querySelector("[data-f=bemerkung]").value.trim() };
     const knopf = form.querySelector("[type=submit]"); knopf.disabled = true; knopf.textContent = "… wird gesendet";
     const { error } = await sb.from("aufgaben").update({ antwort, status: "eingereicht" }).eq("id", a.id);
@@ -1922,16 +1952,16 @@ async function aufFormularPerson(a) {
   const altFam = new Map((alt.familien || []).map((x) => [x.id, x]));
   const f = komfortFenster(`<h3>📋 Angaben zu ${escapeHtml(aufName(p))}</h3>
     ${a.nachricht ? `<p class="auf-nachricht">${escapeHtml(a.nachricht)}</p>` : ""}
-    <p class="capture-status">Was schon bekannt ist, steht bereits drin – bitte ergänzen oder korrigieren. Datum als TT.MM.JJJJ oder nur das Jahr. Alles wird geprüft, bevor es in den Stammbaum kommt.</p>
+    <p class="capture-status">Was schon bekannt ist, steht bereits drin – bitte ergänzen oder korrigieren. Unbekannten Tag oder Monat einfach leer lassen. Alles wird geprüft, bevor es in den Stammbaum kommt.</p>
     <form class="auf-form" novalidate>
       <fieldset class="auf-kind"><div class="auf-felder auf-felder--person">
-        <label>Geboren am<input type="text" data-f="geburt" inputmode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" value="${escapeHtml(alt.geburt ?? aufDatumText(p))}"></label>
-        ${!lebend || alt.tod ? `<label>Gestorben am<input type="text" data-f="tod" inputmode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" value="${escapeHtml(alt.tod ?? aufTodText(p))}"></label>` : ""}
+        <div class="auf-datum-feld"><span>Geboren am</span>${aufDatumHtml("geburt", alt.geburt ?? aufDatumText(p), "Geboren am")}</div>
+        ${!lebend || alt.tod ? `<div class="auf-datum-feld"><span>Gestorben am</span>${aufDatumHtml("tod", alt.tod ?? aufTodText(p), "Gestorben am")}</div>` : ""}
       </div></fieldset>
       ${fams.map((fam) => { const w = altFam.get(fam.id) || {}; return `<fieldset class="auf-kind" data-fam-id="${escapeHtml(fam.id)}">
         <p class="auf-enkel-titel"><strong>${escapeHtml(fam.familientyp === "Partnerschaft" ? "Partnerschaft" : "Ehe")} ${escapeHtml(aufFamilieText(fam, p.id))}</strong></p>
         <div class="auf-felder auf-felder--person">
-          <label>${aufFamTitel(fam)}<input type="text" data-f="datum" inputmode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" value="${escapeHtml(w.datum ?? aufFamDatumText(fam))}"></label>
+          <div class="auf-datum-feld"><span>${aufFamTitel(fam)}</span>${aufDatumHtml("datum", w.datum ?? aufFamDatumText(fam), aufFamTitel(fam))}</div>
           <label>Ort / Kirche (freiwillig)<input type="text" data-f="ort" autocomplete="off" value="${escapeHtml(w.ort || "")}"></label>
         </div></fieldset>`; }).join("")}
       ${fams.length ? "" : '<p class="capture-status">Zu dieser Person ist noch keine Ehe eingetragen – Partner und Hochzeitsdatum bitte unten bei „Noch etwas dazu?“ hinschreiben.</p>'}
@@ -1945,11 +1975,11 @@ async function aufFormularPerson(a) {
     e.preventDefault(); meldung.textContent = "";
     f.querySelectorAll(".auf-fehler").forEach((x) => x.classList.remove("auf-fehler"));
     const felder = [...form.querySelectorAll('[data-f="geburt"],[data-f="tod"],[data-f="datum"]')];
-    const falsch = felder.find((x) => !aufDatumLesen(x.value).ok);
-    if (falsch) { falsch.classList.add("auf-fehler"); falsch.focus(); meldung.textContent = "Das Datum bitte so schreiben: 12.03.1965 (oder nur das Jahr)."; return; }
+    const falsch = felder.find((x) => aufDatumFehler(aufDatumWert(x)));
+    if (falsch) { falsch.classList.add("auf-fehler"); falsch.querySelector("select")?.focus(); meldung.textContent = aufDatumFehler(aufDatumWert(falsch)); return; }
     const v = (sel) => form.querySelector(sel)?.value.trim() ?? "";
-    const antwort = { version: 1, geburt: v('[data-f="geburt"]'), ...(form.querySelector('[data-f="tod"]') ? { tod: v('[data-f="tod"]') } : {}),
-      familien: [...form.querySelectorAll("[data-fam-id]")].map((fs) => ({ id: fs.dataset.famId, datum: fs.querySelector('[data-f="datum"]').value.trim(), ort: fs.querySelector('[data-f="ort"]').value.trim() })),
+    const antwort = { version: 1, geburt: aufDatumWert(form.querySelector('[data-f="geburt"]')), ...(form.querySelector('[data-f="tod"]') ? { tod: aufDatumWert(form.querySelector('[data-f="tod"]')) } : {}),
+      familien: [...form.querySelectorAll("[data-fam-id]")].map((fs) => ({ id: fs.dataset.famId, datum: aufDatumWert(fs.querySelector('[data-f="datum"]')), ort: fs.querySelector('[data-f="ort"]').value.trim() })),
       bemerkung: v('[data-f="bemerkung"]') };
     await aufAbsenden(a, antwort, form, meldung);
   });

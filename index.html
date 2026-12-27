@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 507 -->
+    <!-- Version 510 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=507">
+<link rel="stylesheet" href="style.css?v=510">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -124,13 +124,14 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 507</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 510</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
   <button class="tab-btn is-active" data-tab="liste" role="tab" aria-selected="true">Bestand</button>
   <button class="tab-btn" data-tab="stammbaum" role="tab" aria-selected="false">Stammbaum</button>
   <button class="tab-btn" data-tab="chronik" role="tab" aria-selected="false">Chronik</button>
+  <button class="tab-btn" data-tab="haeuser" role="tab" aria-selected="false">Häuser</button>
   <button class="tab-btn" data-tab="erfassen" role="tab" aria-selected="false" data-rolle="bearbeiter">Ersteingabe</button>
   <button class="tab-btn" data-tab="fotos" role="tab" aria-selected="false">Gruppenfoto</button>
   <button class="tab-btn" data-tab="export" role="tab" aria-selected="false">Import / Export</button>
@@ -311,7 +312,7 @@
       <span id="personen-suchtreffer" class="personen-suchtreffer" aria-live="polite"></span>
       <button id="refresh-btn" class="btn btn--ghost" title="Aktualisieren">⟳</button>
     </div>
-    <button type="button" id="alles-suchen-btn" class="alles-suchen-btn">🔎 Alles durchsuchen – auch Notizen, Todesumstände, Häuser und Zeitgeschehen</button>
+    <button type="button" id="alles-suchen-btn" class="alles-suchen-btn"><span class="alles-suchen-lupe" aria-hidden="true">🔎</span><span class="alles-suchen-text"><b>Alles durchsuchen …</b><small>auch Notizen, Todesumstände, Häuser und Zeitgeschehen</small></span><span class="alles-suchen-pfeil" aria-hidden="true">›</span></button>
     <div id="lade-hinweis" class="lade-hinweis" role="status" aria-live="polite" hidden>
       <strong id="lade-hinweis-titel"></strong>
       <p id="lade-hinweis-text"></p>
@@ -465,6 +466,27 @@
     </div>
   </section>
 
+  <!-- ===================== TAB: HÄUSER (v506) ===================== -->
+  <section id="tab-haeuser" class="tab-panel">
+    <div id="haeuser-uebersicht">
+      <input type="search" id="haeuser-suche" placeholder="Haus, Nummer, Adresse oder Name suchen …" aria-label="Häuser durchsuchen" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+      <div class="haeuser-werkzeug">
+        <div class="haeuser-filter" role="group" aria-label="Auswahl"><button type="button" data-haeuser-filter="geschichte">Mit Hausgeschichte</button><button type="button" data-haeuser-filter="alle">Alle Häuser</button></div>
+        <select id="haeuser-sort" aria-label="Sortieren"><option value="nummer">nach Hausnummer</option><option value="name">nach Hausname</option><option value="alter">älteste zuerst</option></select>
+      </div>
+      <p id="haeuser-status" class="capture-status" role="status"></p>
+      <div id="haeuser-liste" class="haeuser-galerie"></div>
+      <p class="hilfe-knoepfe" data-rolle="bearbeiter"><button type="button" id="haus-neu" class="btn btn--secondary">＋ Haus anlegen</button></p>
+      <fieldset class="field-group nur-eigentuemer">
+        <legend>📦 Häuser-Paket</legend>
+        <p class="capture-status">Fertige Datei mit Fotos und Texten (familienspuren-haeuser). Vor dem Übernehmen siehst du eine Vorschau.</p>
+        <label class="btn btn--secondary capture-btn">Paket auswählen<input type="file" id="haeuser-paket-datei" accept=".json,application/json" hidden></label>
+        <div id="haeuser-paket-vorschau"></div>
+      </fieldset>
+    </div>
+    <div id="haus-detail" hidden></div>
+  </section>
+
   <!-- ===================== TAB: FOTOS ===================== -->
   <section id="tab-fotos" class="tab-panel">
     <fieldset class="field-group gf-neu" data-rolle="bearbeiter">
@@ -578,6 +600,15 @@
         <li><strong>Zahlen und Rekorde:</strong> älteste Personen, längste Ehen, meiste Kinder, Namen, Todesumstände, Häuser. Der Bestand ist unvollständig, die Zahlen sind eine Orientierung.</li>
         <li><strong>Zeitgeschehen:</strong> Ereignisse aus Montafon, Vorarlberg und der Welt (⛪ = Bartholomäberg). In der Personenansicht steht, was während ihres Lebens geschah.</li>
         <li>Mehr dazu direkt in der Chronik unter „ⓘ So funktioniert die Chronik“.</li>
+      </ul>
+    </div>
+
+    <div class="field-group hilfe-karte">
+      <h3>🏠 Häuser</h3>
+      <ul class="hilfe-liste">
+        <li><strong>Häuserbuch:</strong> Im Reiter <em>Häuser</em> stehen die Häuser mit Foto, heutiger Adresse und den Besitzern der Reihe nach. Suchen kannst du nach Nummer, Hausname, Adresse oder Personen. Mit ‹ und › blätterst du von Haus zu Haus.</li>
+        <li><strong>Personen:</strong> Unterstrichene Besitzer sind sicher erkannt und lassen sich antippen. Darunter stehen alle Personen, die im Bestand mit dem Haus verbunden sind. Umgekehrt öffnet ein Tipp auf den <em>Wohnort</em> in der Personenansicht das Haus.</li>
+        <li data-rolle="bearbeiter"><strong>Ändern:</strong> Mit ✏️ Text, Adresse und Foto ändern, mit 🔗 einen Besitzer von Hand mit einer Person verknüpfen oder lösen.</li>
       </ul>
     </div>
 
@@ -1260,18 +1291,19 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=507"></script>
+<script src="hinweise.js?v=510"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=507"></script>
-<script src="erfassung.js?v=507"></script>
-<script src="bestand.js?v=507"></script>
-<script src="person.js?v=507"></script>
-<script src="export.js?v=507"></script>
-<script src="stammbaum.js?v=507"></script>
-<script src="import.js?v=507"></script>
-<script src="komfort.js?v=507"></script>
-<script src="chronik.js?v=507"></script>
-<script src="pruefung.js?v=507"></script>
-<script src="partezettel_ki.js?v=507"></script>
+<script src="grundlagen.js?v=510"></script>
+<script src="erfassung.js?v=510"></script>
+<script src="bestand.js?v=510"></script>
+<script src="person.js?v=510"></script>
+<script src="export.js?v=510"></script>
+<script src="stammbaum.js?v=510"></script>
+<script src="import.js?v=510"></script>
+<script src="komfort.js?v=510"></script>
+<script src="chronik.js?v=510"></script>
+<script src="haeuser.js?v=510"></script>
+<script src="pruefung.js?v=510"></script>
+<script src="partezettel_ki.js?v=510"></script>
 </body>
 </html>

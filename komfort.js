@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 507
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 510
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -550,6 +550,7 @@ function appZurueck() {
   if (sichtbar("detail-overlay")) { document.getElementById("detail-close-btn")?.click(); return; }
   if (sichtbar("person-view-overlay")) { document.getElementById("pv-close")?.click(); return; }
   const aktiv = document.querySelector(".tab-btn.is-active")?.dataset.tab;
+  if (aktiv === "haeuser" && HAEUSER.zurueck()) return;   // v506: vom Haus zuerst zur Übersicht
   const oben = tabVerlauf[tabVerlauf.length - 1];
   if (aktiv === "stammbaum" && treeVerlaufPos > 0 && !(oben && typeof oben === "object" && oben.tagesblatt !== undefined)) { treeZurueck(); return; }   // v465: aus dem Tagesblatt direkt zurück
   const eintrag = tabVerlauf.pop() || (aktiv !== "liste" ? "liste" : null);
@@ -718,9 +719,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 507;   // bei jeder Version mit hochzählen
+const APP_VERSION = 510;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [510, ["🏠 Neuer Reiter „Häuser“: Fotos der Innerberger Häuser mit allen Besitzern durch die Jahrhunderte – unterstrichene Namen führen zur Person", "In der Personenansicht sind die Wohnorte antippbar und öffnen das Haus"]],
   [506, ["Neu: Aufgaben. Wenn du eine persönliche Aufgabe bekommst (z. B. „Kinder und Enkel eintragen“), erscheint sie beim Öffnen der App und unter ⚙ Konto › Meine Aufgaben. Einfach ausfüllen und absenden – es wird geprüft, bevor es in den Stammbaum kommt."]],
   [505, ["Ohne Internet erscheint der Bestand jetzt zuverlässig aus dem Speicher des Geräts – auch wenn die Verbindung mitten im Laden abreißt."]],
   [501, ["Bestand ist jetzt standardmäßig nach Sterbedatum sortiert – die zuletzt Verstorbenen zuerst; Personen ohne Sterbedatum stehen am Ende. Andere Sortierung wie bisher über „Sortieren nach“."]],

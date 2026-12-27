@@ -1,5 +1,5 @@
 // Familienspuren – Hausblätter-Import (nur Eigentümer)
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 507
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 510
 
 // ===================== v362: Hausblätter-Import, Stufe 1 (nur Eigentümer) =====================
 // Lädt eine Import-Datei (format „familienspuren-import“), zeigt Abweichungen bei vorhandenen
@@ -780,8 +780,9 @@ async function ladeWohnorte(personId) {
       const h = hausNach.get(x.haus_id);
       if (!h) continue;
       const li = document.createElement("li");
-      const kopf = document.createElement("span");
+      const kopf = document.createElement(wohnorteBearbeiten || offlineModus ? "span" : "button");   // v506: öffnet das Haus im Reiter „Häuser“
       kopf.className = "wohnort-haus";
+      if (kopf.tagName === "BUTTON") { kopf.type = "button"; kopf.classList.add("wohnort-haus--link"); kopf.dataset.hausOeffnen = h.id; kopf.title = "Haus ansehen"; }
       kopf.textContent = hausText(h);
       li.appendChild(kopf);
       if (wohnorteBearbeiten && darf) {

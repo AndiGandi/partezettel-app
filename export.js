@@ -1,5 +1,5 @@
 // Familienspuren – Export und Sicherung: PDF, JSON, GEDCOM, Backup
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 507
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 510
 
 // ==========================================================
 // EXPORT
@@ -222,6 +222,7 @@ async function sammleMedien(backupData, msg) {
   const seen = new Set();
   const quellen = [
     ...(backupData.fotos || []).map((row) => ({ bucket: BUCKET_FOTOS, path: row.dateipfad, type: "foto" })),
+    ...(backupData.haeuser || []).filter((row) => row.foto_pfad).map((row) => ({ bucket: BUCKET_FOTOS, path: row.foto_pfad, type: "foto" })),   // v506: Hausfotos
     ...(backupData.sprachnotizen || []).map((row) => ({ bucket: BUCKET_AUDIO, path: row.dateipfad, type: "audio" })),
   ];
 

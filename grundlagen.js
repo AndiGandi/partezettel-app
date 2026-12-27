@@ -1,5 +1,5 @@
 // Familienspuren – Grundlagen: Supabase-Verbindung, Debug-Protokoll, Bild-Zwischenspeicher, Rollen, Anmeldung
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 507
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 510
 
 
 // ==========================================================
@@ -187,7 +187,7 @@ function offlineModusSetzen(an) {
     }
     // Reiter, die offline nicht funktionieren, verlassen
     const aktiv = document.querySelector(".tab-btn.is-active")?.dataset.tab;
-    if (["chronik", "fotos", "export", "verlauf"].includes(aktiv)) document.querySelector('.tab-btn[data-tab="liste"]')?.click();
+    if (["chronik", "haeuser", "fotos", "export", "verlauf"].includes(aktiv)) document.querySelector('.tab-btn[data-tab="liste"]')?.click();
   } else {
     leiste?.remove();
   }
