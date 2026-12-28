@@ -1,5 +1,5 @@
 // Familienspuren – Export und Sicherung: PDF, JSON, GEDCOM, Backup
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 515
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 516
 
 // ==========================================================
 // EXPORT
@@ -508,6 +508,7 @@ document.getElementById("export-gedcom-btn").addEventListener("click", async () 
       else if (b.von_jahr) lines.push(`2 DATE FROM ${b.von_jahr}`);
       else if (b.bis_jahr) lines.push(`2 DATE TO ${b.bis_jahr}`);
       if (b.beruf && b.arbeitgeber) lines.push(`2 AGNC ${clean(b.arbeitgeber)}`);
+      if (b.taetigkeit) lines.push(`2 NOTE ${clean(b.taetigkeit)}`);   // v516
       if (b.quelle) lines.push(`2 NOTE Quelle: ${clean(b.quelle)}`);
     }
     if (p.Notiz) lines.push(`1 NOTE ${clean(p.Notiz)}`);
