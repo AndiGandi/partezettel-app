@@ -1,9 +1,9 @@
-const CACHE_NAME = "partezettel-shell-v514";
+const CACHE_NAME = "partezettel-shell-v515";
 const LIB_CACHE = "partezettel-libs-v1";   // Bibliotheken (three.js) bleiben über App-Versionen hinweg erhalten
 const THREE_PREFIX = "https://cdn.jsdelivr.net/npm/three@0.160.0/";
 // v462: Supabase und jsPDF für den Start ohne Internet – online immer frisch vom Netz, offline aus dem Zwischenspeicher
 const START_LIBS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js", "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"];
-const SHELL_FILES = ["./index.html", "./style.css", "./grundlagen.js", "./erfassung.js", "./bestand.js", "./person.js", "./export.js", "./stammbaum.js", "./import.js", "./komfort.js", "./tree3d.js", "./chronik.js", "./haeuser.js", "./pruefung.js", "./partezettel_ki.js", "./hinweise.js", "./config.js", "./manifest.json"];
+const SHELL_FILES = ["./index.html", "./style.css", "./grundlagen.js", "./erfassung.js", "./bestand.js", "./person.js", "./export.js", "./stammbaum.js", "./import.js", "./komfort.js", "./tree3d.js", "./chronik.js", "./haeuser.js", "./berufe.js", "./pruefung.js", "./partezettel_ki.js", "./hinweise.js", "./config.js", "./manifest.json"];
 
 self.addEventListener("install", event => {
   event.waitUntil(Promise.all([

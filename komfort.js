@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 514
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 515
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -719,9 +719,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 514;   // bei jeder Version mit hochzählen
+const APP_VERSION = 515;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [515, ["💼 Neu: Beruf. In der Personenansicht stehen jetzt Beruf und Arbeitgeber, z. B. „Schlosser · Vorarlberger Illwerke 1981–2018“. Beim Erfassen und Bearbeiten mit „＋ Beruf“ eintragen."]],
   [510, ["🏠 Neuer Reiter „Häuser“: Fotos der Innerberger Häuser mit allen Besitzern durch die Jahrhunderte – unterstrichene Namen führen zur Person", "In der Personenansicht sind die Wohnorte antippbar und öffnen das Haus"]],
   [506, ["Neu: Aufgaben. Wenn du eine persönliche Aufgabe bekommst (z. B. „Kinder und Enkel eintragen“), erscheint sie beim Öffnen der App und unter ⚙ Konto › Meine Aufgaben. Einfach ausfüllen und absenden – es wird geprüft, bevor es in den Stammbaum kommt."]],
   [505, ["Ohne Internet erscheint der Bestand jetzt zuverlässig aus dem Speicher des Geräts – auch wenn die Verbindung mitten im Laden abreißt."]],
@@ -914,7 +915,7 @@ function papierkorbGruppieren(zeilen) {
 const PK_ART = {
   personen: ["👤", "Person", "Personen"], familien: ["💍", "Ehe/Familie", "Ehen/Familien"], familien_kinder: ["👶", "Kind-Zuordnung", "Kind-Zuordnungen"],
   fotos: ["🖼️", "Foto", "Fotos"], foto_personen: ["🏷️", "Foto-Markierung", "Foto-Markierungen"], sprachnotizen: ["🎙️", "Sprachnotiz", "Sprachnotizen"],
-  beziehung: ["🔗", "Beziehung", "Beziehungen"], haeuser: ["🏠", "Haus", "Häuser"], person_stationen: ["📍", "Wohnstation", "Wohnstationen"],
+  beziehung: ["🔗", "Beziehung", "Beziehungen"], haeuser: ["🏠", "Haus", "Häuser"], person_stationen: ["📍", "Wohnstation", "Wohnstationen"], person_berufe: ["💼", "Beruf", "Berufe"],
   familien_trauungsbuch_quellen: ["📖", "Trauungsbuch-Quelle", "Trauungsbuch-Quellen"]
 };
 function pkPersonName(id, zeilen) {

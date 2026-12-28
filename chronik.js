@@ -1832,7 +1832,8 @@ function allgemeineSuche(d, eingabe, { leser = false } = {}) {
       ["Name", allgNorm([p.vorname, p.nachname, p.Ledigenname].filter(Boolean).join(" ")), [p.vorname, p.nachname, p.Ledigenname && `geb. ${p.Ledigenname}`].filter(Boolean).join(" "), 3],
       ["Todesumstand", allgNorm(typeof todesumstandText === "function" ? todesumstandText(p) : [p.todesumstand, p.todesumstand_text].join(" ")), typeof todesumstandText === "function" ? todesumstandText(p) : "", 3],
       ["Notiz", allgNorm(p.Notiz || ""), String(p.Notiz || ""), 2],
-      ["Haus", allgNorm((hausVon.get(p.id) || []).map(hausText).join(" · ")), (hausVon.get(p.id) || []).map(hausText).join(" · "), 2]
+      ["Haus", allgNorm((hausVon.get(p.id) || []).map(hausText).join(" · ")), (hausVon.get(p.id) || []).map(hausText).join(" · "), 2],
+      ["Beruf", allgNorm(typeof berufeTextFuer === "function" ? berufeTextFuer(p.id) : ""), typeof berufeTextFuer === "function" ? berufeTextFuer(p.id) : "", 2]   // v515
     ];
     let punkte = 0; const fundstellen = [];
     let alle = true;

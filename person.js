@@ -1,5 +1,5 @@
 // Familienspuren – Personenansicht und Bearbeiten: Felder, Fotos, Gruppenfoto, Sprachnotizen, Familie, Löschen
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 514
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 515
 
 // ==========================================================
 // PERSON-DETAIL / BEARBEITEN
@@ -291,6 +291,7 @@ async function openPersonDetail(personId, options = {}) {
     document.getElementById("pv-lifetime").textContent = personViewLebenszeile(person);
     zeigeHerkunftsvermerk(person);
     ladeWohnorte(person.id);
+    if (typeof berufeAnzeigen === "function") void berufeAnzeigen(person.id);   // v515
     if (typeof zeigeZeitgeschehen === "function") zeigeZeitgeschehen(person); // v381
 
     // v460: Familienabfragen sofort starten (laufen parallel zum Schlüsselfoto) – und nur die Verknüpfungen
@@ -998,6 +999,7 @@ async function openPersonEdit(personId, options = {}) {
     } }
   zeichnePartnerOhneDatenblatt(person.partner_ohne_datenblatt, "partner");
   zeichnePartnerOhneDatenblatt(person.kinder_ohne_datenblatt, "kind");
+  if (typeof berufeEditorFuellen === "function") void berufeEditorFuellen("d", person.id);   // v515
   aktualisiereLinkButton("d-taufbuch-open", person.taufbuch_link);
   aktualisiereLinkButton("d-trauungsbuch-open", person.trauungsbuch_link);
   aktualisiereLinkButton("d-sterbebuch-open", person.sterbebuch_link);
@@ -1180,6 +1182,8 @@ document.getElementById("d-save-person-btn").addEventListener("click", async () 
       return;
     }
   }
+  const berufeEingabe = typeof berufeEditorLesen === "function" ? berufeEditorLesen("d") : { liste: [] };   // v515
+  if (berufeEingabe.fehler) { msg.textContent = berufeEingabe.fehler; berufeEingabe.feld?.focus(); return; }
   const personAenderung = {
     vorname,
     nachname,
@@ -1215,6 +1219,11 @@ document.getElementById("d-save-person-btn").addEventListener("click", async () 
     return;
   }
   const monatHinweis = antwort?.monatFehlt && (gebTeile.monat || todTeile.monat) ? " – Monat nicht gespeichert (Paket 14 fehlt)" : "";
+  let berufeHinweis = "";   // v515
+  if (typeof berufeSpeichern === "function") {
+    try { await berufeSpeichern("d", currentDetailPersonId, berufeEingabe.liste); }
+    catch (err) { berufeHinweis = ` – Beruf nicht gespeichert: ${err.message || err}`; }
+  }
 
   // Wird ein Todesdatum nachträglich eingetragen, ein bisher offenes
   // Ehe-/Partnerschaftsende automatisch übernehmen. Ein vorhandenes
@@ -1280,7 +1289,7 @@ document.getElementById("d-save-person-btn").addEventListener("click", async () 
       tot: todTeile.datum || todTeile.jahr }, kbStandVorSpeichern);
     if (!ok) kbUebersichtLaden();
   }
-  msg.textContent = `Gespeichert ✓${monatHinweis}`;
+  msg.textContent = `Gespeichert ✓${monatHinweis}${berufeHinweis}`;
   void personenNachSpeichern();   // v431: geänderte Namen/Daten sofort überall
   aktualisiereLinkButton("d-taufbuch-open", document.getElementById("d-taufbuch-link").value.trim());
   aktualisiereLinkButton("d-trauungsbuch-open", document.getElementById("d-trauungsbuch-link").value.trim());

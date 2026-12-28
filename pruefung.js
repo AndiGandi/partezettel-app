@@ -1,7 +1,7 @@
-// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 514
+// Familienspuren – Datenprüfung (nur Eigentümer), ab Version 515
 // Sucht mögliche Dubletten und unwahrscheinliche Angaben. Was als „stimmt so“ oder „verschiedene Personen“
 // markiert ist (Tabelle pruef_ausnahmen, Supabase Paket 12), erscheint bei späteren Prüfungen nicht mehr.
-// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 514
+// Dubletten lassen sich zusammenführen (Funktion fs_personen_zusammenfuehren, Paket 12). Version 515
 
 const PRUEF_REGELN = {
   dublette:             { sym: "👥", titel: "Mögliche Dubletten", text: "Gleiche oder ähnlich geschriebene Namen (Mathies/Mathis, Leo/Leopold, Ernst Emil/Emil Ernst) und passende Geburts- oder Sterbedaten.", ok: "✓ Verschiedene Personen" },
@@ -309,7 +309,7 @@ function zusammenfuehrenDialog(ids, { nachher = null } = {}) {
   const zelle = (p, k) => { const v = p[k]; if (v === null || v === undefined || v === "") return "<td class='zf-leer'>–</td>"; const s = String(v); const anders = ps.some((q) => q[k] && String(q[k]) !== s); return `<td${anders ? " class='zf-anders'" : ""}>${chrEsc(/link/.test(k) ? "✓ vorhanden" : s.length > 80 ? s.slice(0, 77) + " …" : s)}</td>`; };
   const f = komfortFenster(`
     <h2 class="tour-titel">👥 Personen zusammenführen</h2>
-    <p class="neuerungen-klein">Wähle, welcher Eintrag <strong>bleibt</strong>. Alle Verknüpfungen (Ehen, Kinder, Eltern, Fotos, Wohnstationen …) wandern dorthin, leere Felder werden ergänzt, <span class="zf-anders-muster">abweichende Angaben</span> kommen in die Notiz. Der andere Eintrag landet im Papierkorb.</p>
+    <p class="neuerungen-klein">Wähle, welcher Eintrag <strong>bleibt</strong>. Alle Verknüpfungen (Ehen, Kinder, Eltern, Fotos, Wohnstationen, Berufe …) wandern dorthin, leere Felder werden ergänzt, <span class="zf-anders-muster">abweichende Angaben</span> kommen in die Notiz. Der andere Eintrag landet im Papierkorb.</p>
     <div class="zf-tabelle-rahmen"><table class="zf-tabelle">
       <tr><th></th>${ps.map((p) => `<th><label><input type="radio" name="zf-bleibt" value="${chrEsc(p.id)}"${p.id === vorschlag ? " checked" : ""}> bleibt</label></th>`).join("")}</tr>
       ${FELDER.filter(([k]) => ps.some((p) => p[k])).map(([k, l]) => `<tr><th>${l}</th>${ps.map((p) => zelle(p, k)).join("")}</tr>`).join("")}
@@ -327,6 +327,9 @@ function zusammenfuehrenDialog(ids, { nachher = null } = {}) {
     e.currentTarget.disabled = true; m.textContent = "Führe zusammen …";
     try {
       for (const w of weg) {
+        // v515: Berufe zuerst zur bleibenden Person (die Datenbank-Funktion kennt die neue Tabelle nicht)
+        { const { error: be } = await sb.from("person_berufe").update({ personen_id: bleibt }).eq("personen_id", w);
+          if (be && !tabelleFehlt(be)) throw be; }
         const { error } = await sb.rpc("fs_personen_zusammenfuehren", { behalten: bleibt, weg: w });
         if (error) throw error;
       }
@@ -368,6 +371,7 @@ function allesDurchsuchenFenster(start = "") {
     if (!q.trim()) { ziel.innerHTML = ""; return; }
     try {
       const d = await chronikDatenLaden(false);
+      if (typeof berufeAlleLaden === "function") await berufeAlleLaden();   // v515: Berufe mit durchsuchen
       if (nr !== lauf) return;
       allgSucheRendern(allgemeineSuche(d, q, { leser: typeof zugang !== "undefined" && zugang?.rolle === "leser" }), ziel, q);
     } catch (err) { ziel.innerHTML = `<p class="chr-suche-summe">Suche nicht möglich: ${chrEsc(err.message || err)}</p>`; }

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#174f3b">
 <title>Familienspuren</title>
-    <!-- Version 514 -->
+    <!-- Version 515 -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=407">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=407">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familienspuren">
-<link rel="stylesheet" href="style.css?v=514">
+<link rel="stylesheet" href="style.css?v=515">
 <style>
   .login-card--familienspuren { text-align: center; }
   .familienspuren-logo { width: 92px; height: 68px; margin: 0 auto 10px; color: #174f3b; }
@@ -124,7 +124,7 @@
       <p class="app-header__subtitle">Menschen. Generationen. Geschichten.</p>
     </div>
   </div>
-  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 514</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
+  <div class="app-header__meta"><button type="button" id="app-user" class="app-header__user" aria-label="Mein Konto" hidden></button><p id="app-version" class="app-header__version">Version 515</p><button type="button" id="logout-btn" class="btn btn--ghost login-logout">Abmelden</button></div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="Bereiche">
@@ -258,6 +258,12 @@
               <select id="sterbebuch-seite" class="source-side-select" aria-label="Seite der Doppelseite" title="Seite der Doppelseite"><option value="">Seite –</option><option value="links">links</option><option value="rechts">rechts</option></select>
             </div>
           </label>
+        </div>
+
+        <div class="berufe-block">
+          <span class="berufe-titel">Beruf (optional)</span>
+          <div id="erst-berufe-liste" class="berufe-liste"></div>
+          <button type="button" id="erst-berufe-plus" class="btn btn--plus btn--full">＋ Beruf</button>
         </div>
 
         <label class="field">
@@ -662,6 +668,7 @@
         <li><strong>Kirchenbuch-Link:</strong> Eintrag in Matricula öffnen, Adresse kopieren, neben dem Datum auf ✎ tippen, einfügen und „Zeile“ eintragen. Bei „Seite“ wählst du links oder rechts, wenn auf der Doppelseite zwei Einträge stehen. Die Trauung steht bei der Ehe.</li>
         <li><strong>Todesumstand:</strong> unter dem Sterbedatum „gefallen“, „vermisst“, „verunglückt“ oder „in der Lawine umgekommen“, mit kurzem Zusatz (z. B. „in Galizien“).</li>
         <li><strong>Wohnorte:</strong> in der Personenansicht mit ✏️ ändern (Art, Jahr, entfernen, hinzufügen).</li>
+        <li><strong>Beruf:</strong> in Ersteingabe und Bearbeiten mit „＋ Beruf“ – Beruf, Arbeitgeber und von/bis Jahr (beides darf leer bleiben). Der Arbeitgeber schlägt schon vorhandene Namen vor.</li>
         <li><strong>Plausibilitätsprüfung:</strong> Eine Geburt nach dem Tod oder ein Datum in der Zukunft wird nicht gespeichert. Bei ungewöhnlichen Angaben (sehr hohes Alter, Mutter sehr jung oder alt) fragt die App nach.</li>
         <li><strong>Löschen:</strong> Verknüpfungen (Partner, Kind, Eltern) entfernst du mit 🗑️. Personen, Fotos und Sprachnotizen löscht nur der Eigentümer.</li>
       </ul>
@@ -973,6 +980,9 @@
       <section class="person-view-section" id="pv-children-section" hidden>
         <h3>Kinder</h3><div id="pv-children-list" class="person-view-relations"></div>
       </section>
+      <section class="person-view-section" id="pv-berufe-section" hidden>
+        <h3>💼 Beruf</h3><ul id="pv-berufe-list" class="person-view-berufe"></ul>
+      </section>
       <section class="person-view-section" id="pv-notes-section" hidden>
         <h3>Notizen</h3><p id="pv-notes"></p>
       </section>
@@ -1058,6 +1068,11 @@
           <select id="d-todesumstand" aria-label="Todesumstand"><option value="">–</option><option value="gefallen">gefallen</option><option value="vermisst">vermisst</option><option value="verunglückt">verunglückt</option><option value="lawine">in der Lawine umgekommen</option><option value="anderes">anderes</option><option value="verstorben" data-nur-eigentuemer>nicht mehr am Leben (Datum unbekannt)</option></select>
           <input type="text" id="d-todesumstand-text" maxlength="120" placeholder="z. B. in Galizien / seit 1960" aria-label="Zusatz zum Todesumstand">
         </div></div>
+        <div class="berufe-block">
+          <span class="berufe-titel">Beruf</span>
+          <div id="d-berufe-liste" class="berufe-liste"></div>
+          <button type="button" id="d-berufe-plus" class="btn btn--plus btn--full">＋ Beruf</button>
+        </div>
         <label class="field"><span>Notiz</span><textarea id="d-notiz" rows="3"></textarea></label>
         <section class="weiterfuehrende-links-editor" aria-labelledby="d-weiterfuehrende-links-heading">
           <h3 id="d-weiterfuehrende-links-heading">Weiterführende Links</h3>
@@ -1292,19 +1307,20 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="hinweise.js?v=514"></script>
+<script src="hinweise.js?v=515"></script>
 <!-- App-Logik, in dieser Reihenfolge laden (früher app.js) -->
-<script src="grundlagen.js?v=514"></script>
-<script src="erfassung.js?v=514"></script>
-<script src="bestand.js?v=514"></script>
-<script src="person.js?v=514"></script>
-<script src="export.js?v=514"></script>
-<script src="stammbaum.js?v=514"></script>
-<script src="import.js?v=514"></script>
-<script src="komfort.js?v=514"></script>
-<script src="chronik.js?v=514"></script>
-<script src="haeuser.js?v=514"></script>
-<script src="pruefung.js?v=514"></script>
-<script src="partezettel_ki.js?v=514"></script>
+<script src="grundlagen.js?v=515"></script>
+<script src="erfassung.js?v=515"></script>
+<script src="bestand.js?v=515"></script>
+<script src="person.js?v=515"></script>
+<script src="export.js?v=515"></script>
+<script src="stammbaum.js?v=515"></script>
+<script src="import.js?v=515"></script>
+<script src="komfort.js?v=515"></script>
+<script src="chronik.js?v=515"></script>
+<script src="haeuser.js?v=515"></script>
+<script src="berufe.js?v=515"></script>
+<script src="pruefung.js?v=515"></script>
+<script src="partezettel_ki.js?v=515"></script>
 </body>
 </html>

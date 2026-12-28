@@ -1,5 +1,5 @@
 // Familienspuren – Reiter, Ersteingabe (Foto, Sprachaufnahme, Datum, Verwandtschaft), Senden, Offline-Warteschlange
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 514
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 515
 
 // ---------- Tabs ----------
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -771,7 +771,13 @@ form.addEventListener("submit", async (e) => {
     erstverwandtschaftElternteil: document.getElementById("erstverwandtschaft-elternteil")?.value || null,
     erstPartnerId: document.getElementById("erst-partner-vorhanden")?.value || null,
     erstPartnerschaftArt: document.getElementById("erst-partnerschaft-art")?.value || "Ehe",
+    berufe: [],   // v515
   };
+  if (typeof berufeEditorLesen === "function") {   // v515
+    const be = berufeEditorLesen("erst");
+    if (be.fehler) { formMessage.textContent = be.fehler; be.feld?.focus(); return; }
+    eintrag.berufe = be.liste.map((b) => ({ ...b, id: crypto.randomUUID() }));   // feste IDs: erneuter Versuch aus der Warteschlange legt nichts doppelt an
+  }
 
   if (!eintrag.vorname) {
     formMessage.textContent = "Bitte den Vornamen eintragen.";
@@ -814,6 +820,7 @@ form.addEventListener("submit", async (e) => {
 
 function resetForm() {
   form.reset();
+  if (typeof berufeEditorLeeren === "function") berufeEditorLeeren("erst");   // v515
   ["geburtsdatum","sterbedatum"].forEach(p=>setDatum(p,null));
   document.getElementById("taufbuch-link").value = "";
   document.getElementById("trauungsbuch-link").value = "";
@@ -913,6 +920,11 @@ async function sendEintrag(eintrag, onProgress) {
     if (personError) throw personError;
     if (personAntwort?.monatFehlt) step("ℹ️ Monat nicht gespeichert (nur das Jahr) – dafür bitte Paket 14 in Supabase einspielen.");
     personenFrischAm = 0;   // v340: neue Person soll in allen Auswahllisten sofort verfügbar sein
+
+    if (eintrag.berufe?.length && typeof berufeEinfuegen === "function") {   // v515
+      step("Beruf speichern …");
+      await berufeEinfuegen(eintrag.id, eintrag.berufe);
+    }
 
     // Familienbeziehung nur nach erfolgreichem Personen-INSERT speichern.
     if (eintrag.erstverwandtschaftTyp && eintrag.erstverwandtschaftTyp !== "keine") {

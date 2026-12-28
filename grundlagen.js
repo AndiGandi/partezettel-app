@@ -1,5 +1,5 @@
 // Familienspuren – Grundlagen: Supabase-Verbindung, Debug-Protokoll, Bild-Zwischenspeicher, Rollen, Anmeldung
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 514
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 515
 
 
 // ==========================================================
@@ -243,7 +243,7 @@ window.addEventListener("online", () => {
 let datenStand = 1;
 const eigeneSchreibvorgaenge = [];   // Tabellen der eigenen Schreibvorgänge seit dem letzten Delta-Sync
 const DATENSTAND_TABELLEN = new Set(["personen", "familien", "familien_kinder", "beziehung", "fotos", "foto_personen",
-  "familien_trauungsbuch_quellen", "person_stationen", "haeuser", "sprachnotizen", "papierkorb", "importe"]);
+  "familien_trauungsbuch_quellen", "person_stationen", "person_berufe", "haeuser", "sprachnotizen", "papierkorb", "importe"]);
 function datenGeaendert(grund = "") {
   datenStand += 1;
   if (grund && typeof debugLog === "function" && window.__datenStandProtokoll) debugLog(`Datenstand ${datenStand}: ${grund}`);

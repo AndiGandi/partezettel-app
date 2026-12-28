@@ -1,5 +1,5 @@
 // Familienspuren – Partnerschaften, Personen-Zwischenspeicher, Abgleich, Bestandsliste und Suche
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 514
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 515
 
 // ---------- Partnerschaftslogik ----------
 function datumAnzeige(datum) {
@@ -833,6 +833,9 @@ async function synchronisierePersonenDelta() {
       egressMessung.syncBeziehungenAktualisiert = 1;
     }
 
+    if ([...letzteAenderung.values()].some((a) => a.tabelle === "person_berufe") && typeof berufeCacheUngueltig === "function") {   // v515
+      berufeCacheUngueltig(); void berufeAlleLaden();
+    }
     const fotosGeaendert = [...letzteAenderung.values()].some(a =>
       a.tabelle === "fotos" || a.tabelle === "foto_personen"
     );
@@ -1813,6 +1816,7 @@ async function renderPersonenList(personen) {
   beobachteSchluesselfotos();
   if (!stammlinienInfo.size) stammlinienLaden();   // v409
   if (rolleIstEigentuemer()) kbUebersichtLaden();   // v412
+  if (rolleIstEigentuemer() && typeof berufeAlleLaden === "function") { if (berufeCache) berufeFilterOptionen(); else void berufeAlleLaden(); }   // v515
   kbFilterOptionenAnpassen();
   if (personen === personenCache) bestandGezeichnet = { liste: personenCache, laenge: personenCache.length, stand: datenStand, schluessel: bestandZeichenSchluessel(), karten: personenKartenCache.size, tag: new Date().toDateString() };
   // Trefferzähler („272 Personen“) nach jedem Neuaufbau der Liste aktualisieren.
@@ -1877,6 +1881,7 @@ function pruefFilterPasst(p) {
     if (art === "alle") return e.T && (e.ehen === 0 || e.Tr) && (!e.tot || e.S);
     return true;
   }
+  if (personenPruefFilter.startsWith("ag:")) return typeof berufeFilterPasst === "function" && berufeFilterPasst(p.id, personenPruefFilter.slice(3));   // v515
   if (personenPruefFilter.startsWith("linie:")) {   // v409
     const [, key, art] = personenPruefFilter.split(":");
     const l = stammlinienInfo.get(p.id) || [];

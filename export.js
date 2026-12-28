@@ -1,5 +1,5 @@
 // Familienspuren – Export und Sicherung: PDF, JSON, GEDCOM, Backup
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 514
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 515
 
 // ==========================================================
 // EXPORT
@@ -64,11 +64,12 @@ async function fetchAllExportData() {
       return rows;
     } catch (err) { debugLog(`ℹ️ Backup ohne ${t}: ${err.message || err}`); return []; }
   };
-  const [familien_trauungsbuch_quellen, beziehung] = await Promise.all([
+  const [familien_trauungsbuch_quellen, beziehung, person_berufe] = await Promise.all([
     optionalSortiert("familien_trauungsbuch_quellen", "familie_id"),
-    optionalSortiert("beziehung", "id")
+    optionalSortiert("beziehung", "id"),
+    optionalSortiert("person_berufe", "id")   // v515
   ]);
-  return { personen, familien, familien_kinder, fotos, foto_personen, sprachnotizen, importe, haeuser, person_stationen, familien_trauungsbuch_quellen, beziehung };
+  return { personen, familien, familien_kinder, fotos, foto_personen, sprachnotizen, importe, haeuser, person_stationen, familien_trauungsbuch_quellen, beziehung, person_berufe };
 }
 
 function backupDateiname() {
@@ -301,7 +302,7 @@ async function erstelleICloudBackup() {
       version: 2,
       createdAt: new Date().toISOString(),
       app: "Partezettel Archiv",
-      tables: ["personen", "familien", "familien_kinder", "fotos", "foto_personen", "sprachnotizen", "importe", "haeuser", "person_stationen", "familien_trauungsbuch_quellen", "beziehung"],
+      tables: ["personen", "familien", "familien_kinder", "fotos", "foto_personen", "sprachnotizen", "importe", "haeuser", "person_stationen", "familien_trauungsbuch_quellen", "beziehung", "person_berufe"],
       media: media.map(({ bucket, path, zipPath, mimeType, size }) => ({ bucket, path, zipPath, mimeType, size })),
     };
     const daten = { ...data };
@@ -372,6 +373,7 @@ async function stelleBackupWiederHer(file) {
     // v442: Trauungsbuch-Quellen (eine je Ehe) und Beziehungen
     if ((data.familien_trauungsbuch_quellen || []).length) await upsertBatch("familien_trauungsbuch_quellen", data.familien_trauungsbuch_quellen, "Trauungsbuch-Quellen", "familie_id");
     if ((data.beziehung || []).length) await upsertBatch("beziehung", data.beziehung, "Beziehungen");
+    if ((data.person_berufe || []).length) await upsertBatch("person_berufe", data.person_berufe, "Berufe");   // v515
 
     let restoredMedia = 0;
     let skippedMedia = 0;
@@ -451,7 +453,7 @@ document.getElementById("export-gedcom-btn").addEventListener("click", async () 
   if (!darfLoeschen("Daten als GEDCOM exportieren")) return;
   const msg = document.getElementById("export-message");
   msg.textContent = "Erstelle GEDCOM …";
-  const { personen, familien, familien_kinder } = await fetchAllExportData();
+  const { personen, familien, familien_kinder, person_berufe = [] } = await fetchAllExportData();
 
   const gedcomDate = (d) => {
     if (!d) return null;
@@ -500,6 +502,14 @@ document.getElementById("export-gedcom-btn").addEventListener("click", async () 
     }
     if (todWert(p)) { lines.push("1 DEAT"); lines.push(`2 DATE ${gedcomDate(todWert(p))}`); }
     else if (p.todesumstand) lines.push("1 DEAT Y");   // v504: verstorben, Datum unbekannt (auch gefallen/vermisst ohne Datum)
+    for (const b of person_berufe.filter((x) => x.personen_id === p.id)) {   // v515: Beruf als OCCU
+      lines.push(`1 OCCU ${clean(b.beruf || b.arbeitgeber)}`);
+      if (b.von_jahr && b.bis_jahr) lines.push(`2 DATE FROM ${b.von_jahr} TO ${b.bis_jahr}`);
+      else if (b.von_jahr) lines.push(`2 DATE FROM ${b.von_jahr}`);
+      else if (b.bis_jahr) lines.push(`2 DATE TO ${b.bis_jahr}`);
+      if (b.beruf && b.arbeitgeber) lines.push(`2 AGNC ${clean(b.arbeitgeber)}`);
+      if (b.quelle) lines.push(`2 NOTE Quelle: ${clean(b.quelle)}`);
+    }
     if (p.Notiz) lines.push(`1 NOTE ${clean(p.Notiz)}`);
     for (const fid of famsByPerson.get(p.id) || []) lines.push(`1 FAMS ${fidById.get(fid)}`);
     for (const fid of famcByPerson.get(p.id) || []) lines.push(`1 FAMC ${fidById.get(fid)}`);
