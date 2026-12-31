@@ -2884,3 +2884,13 @@ div.tb-namenstag > p { margin: 0; }
 .beruf-taetigkeit { margin: .35rem 0 .2rem; padding: .5rem .7rem; background: var(--accent-soft, #eef6ef); border-radius: 10px; font-size: .95em; line-height: 1.45; }
 .beruf-quelle-text { margin: .2rem 0 0; font-size: .8em; opacity: .65; }
 .beruf-quelle-box textarea { width: 100%; margin-top: .3rem; font-size: 16px; }
+/* v517: Bezeichnung und Aufnahmedatum normaler Fotos */
+.person-view-photo-datum { display: block; font-size: .78rem; opacity: .7; margin-top: .1rem; }
+.person-view-photo-datum-btn { min-width: 36px; padding: .2rem .4rem; }
+.foto-unterschrift { display: block; font-size: .8rem; opacity: .75; min-height: 0; }
+.foto-unterschrift:empty { display: none; }
+.foto-datum-btn { font-size: .8rem; padding: .2rem .5rem; }
+.komfort-fenster--foto-datum .date-parts { display: flex; gap: .4rem; }
+.komfort-fenster--foto-datum .date-parts select { flex: 1 1 0; min-width: 0; min-height: 40px; font-size: 16px; }
+.komfort-fenster--foto-datum { text-align: left; }
+.komfort-fenster--foto-datum h3, .komfort-fenster--foto-datum .tour-knoepfe { text-align: center; }

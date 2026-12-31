@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 516
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 517
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -719,9 +719,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 516;   // bei jeder Version mit hochzählen
+const APP_VERSION = 517;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [517, ["📷 Fotos lassen sich jetzt beschriften: Mit ✏️ beim Foto eine Bezeichnung und das Aufnahmedatum eintragen – beides freiwillig, Tag oder Monat dürfen fehlen."]],
   [516, ["💼 Beim Beruf gibt es jetzt auch die Tätigkeit – in der Personenansicht auf den Beruf tippen, dann klappt sie auf."]],
   [515, ["💼 Neu: Beruf. In der Personenansicht stehen jetzt Beruf und Arbeitgeber, z. B. „Schlosser · Vorarlberger Illwerke 1981–2018“. Beim Erfassen und Bearbeiten mit „＋ Beruf“ eintragen."]],
   [510, ["🏠 Neuer Reiter „Häuser“: Fotos der Innerberger Häuser mit allen Besitzern durch die Jahrhunderte – unterstrichene Namen führen zur Person", "In der Personenansicht sind die Wohnorte antippbar und öffnen das Haus"]],

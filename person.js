@@ -1,5 +1,5 @@
 // Familienspuren – Personenansicht und Bearbeiten: Felder, Fotos, Gruppenfoto, Sprachnotizen, Familie, Löschen
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 516
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 517
 
 // ==========================================================
 // PERSON-DETAIL / BEARBEITEN
@@ -778,7 +778,7 @@ async function openPersonDetail(personId, options = {}) {
           if (viewer && viewerImg) {
             detailViewerFoto = null;
             if (detailPhotoViewerMarkers) detailPhotoViewerMarkers.innerHTML = "";
-            if (detailPhotoViewerLegend) { detailPhotoViewerLegend.innerHTML = ""; detailPhotoViewerLegend.hidden = true; } gruppenfotoTitelZeigen(null);
+            if (detailPhotoViewerLegend) { detailPhotoViewerLegend.innerHTML = ""; detailPhotoViewerLegend.hidden = true; } gruppenfotoTitelZeigen(photo);   // v517: auch normale Fotos
             if (detailPhotoViewerToggleNumbers) detailPhotoViewerToggleNumbers.hidden = true;
             setDetailPhotoViewerNumbersVisible(false);
             viewerImg.src = url; viewer.hidden = false;
@@ -796,7 +796,12 @@ async function openPersonDetail(personId, options = {}) {
           open.setAttribute("aria-label", `${photo.titel || (photo.gruppenfoto ? "Gruppenfoto" : "Foto ansehen")} groß öffnen`);
           const img = document.createElement("img"); img.src = url; img.alt = photo.titel || (photo.gruppenfoto ? "Gruppenfoto" : "Foto");
           const caption = document.createElement("span"); caption.textContent = `${photo.ist_schluesselfoto ? "⭐ " : ""}${photo.titel || (photo.gruppenfoto ? "Gruppenfoto" : "Foto ansehen")}`;
-          open.append(img, caption); open.addEventListener("click", () => openPhoto(photo, url));
+          open.append(img, caption);
+          if (fotoDatumLang(photo)) {   // v517
+            const datum = document.createElement("span"); datum.className = "person-view-photo-datum"; datum.textContent = fotoDatumLang(photo);
+            open.append(datum);
+          }
+          open.addEventListener("click", () => openPhoto(photo, url));
           const controls = document.createElement("div"); controls.className = "person-view-photo-order";
           if (!photo.ist_schluesselfoto) {
             const sortableRows = photoRows.filter(f => !f.ist_schluesselfoto);
@@ -838,6 +843,12 @@ async function openPersonDetail(personId, options = {}) {
           } else {
             controls.textContent = "Schlüsselfoto";
             controls.setAttribute("aria-label", "Schlüsselfoto bleibt an erster Stelle");
+          }
+          if (rolleDarfSchreiben() && !photo.gruppenfoto) {   // v517: Bezeichnung und Datum
+            const stift = document.createElement("button"); stift.type = "button"; stift.className = "btn btn--ghost person-view-photo-datum-btn";
+            stift.textContent = "✏️"; stift.title = "Bezeichnung und Aufnahmedatum"; stift.setAttribute("aria-label", "Bezeichnung und Aufnahmedatum bearbeiten");
+            stift.addEventListener("click", (e) => { e.stopPropagation(); fotoDatumBearbeiten(photo, () => renderPersonPhotos()); });
+            controls.append(stift);
           }
           tile.append(open, controls); photosList.appendChild(tile);
         });
@@ -1472,7 +1483,7 @@ async function loadDetailFotos(personId) {
       };
       wrap.addEventListener("click", gruppenfotoOeffnen);
     } else {
-      div.innerHTML = `<img src="${fotoUrl}" alt="Foto"><span class="beziehung-text">${foto.ist_schluesselfoto ? "⭐ Schlüsselfoto" : "Foto"}</span><button class="key-photo-btn" type="button" title="Als Schlüsselfoto festlegen" ${foto.ist_schluesselfoto ? "disabled" : ""}>⭐ Schlüssel</button><button class="del-btn" title="Löschen">🗑️</button>`;
+      div.innerHTML = `<img src="${fotoUrl}" alt="Foto"><span class="beziehung-text">${foto.ist_schluesselfoto ? "⭐ Schlüsselfoto" : "Foto"}</span><span class="foto-unterschrift">${escapeHtml(fotoUnterschrift(foto))}</span><button class="foto-datum-btn btn btn--ghost" type="button" title="Bezeichnung und Aufnahmedatum">✏️ Datum</button><button class="key-photo-btn" type="button" title="Als Schlüsselfoto festlegen" ${foto.ist_schluesselfoto ? "disabled" : ""}>⭐ Schlüssel</button><button class="del-btn" title="Löschen">🗑️</button>`;
       const fotoImg = div.querySelector("img");
       if (fotoUrl) fotoImg.dataset.fotoLoaded = "true";
       const openFoto = async (event) => {
@@ -1503,11 +1514,16 @@ async function loadDetailFotos(personId) {
           return;
         }
         viewerImg.src = url;
+        if (typeof gruppenfotoTitelZeigen === "function") gruppenfotoTitelZeigen(foto);   // v517
         viewer.hidden = false;
         msg.textContent = "";
       };
       // Auf Touchgeräten ist click zuverlässig; pointerup zusätzlich kann doppelt auslösen.
       fotoImg.addEventListener("click", openFoto);
+      div.querySelector(".foto-datum-btn")?.addEventListener("click", (e) => {   // v517
+        e.stopPropagation();
+        fotoDatumBearbeiten(foto, () => { div.querySelector(".foto-unterschrift").textContent = fotoUnterschrift(foto); });
+      });
       // Auch die gesamte Fotokarte ist antippbar, nicht nur das kleine Vorschaubild.
       div.addEventListener("click", (event) => {
         if (event.target.closest("button")) return;
@@ -2474,13 +2490,57 @@ let detailViewerFoto = null;
 let detailViewerMarkierungen = [];
 let detailViewerUrl = "";
 
+// v517: Aufnahmedatum und Bezeichnung auch für normale Fotos (alles freiwillig)
+function fotoDatumLang(foto) {
+  const MON = ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  const j = foto?.aufnahme_jahr, m = Number(foto?.aufnahme_monat) || 0, t = Number(foto?.aufnahme_tag) || 0;
+  return j ? (t && m ? `${t}. ${MON[m - 1]} ${j}` : m ? `${MON[m - 1]} ${j}` : String(j)) : "";
+}
+function fotoUnterschrift(foto) {
+  return [String(foto?.titel || "").trim(), fotoDatumLang(foto)].filter(Boolean).join(" · ");
+}
+function fotoDatumBearbeiten(foto, nachher) {
+  if (!foto || !rolleDarfSchreiben()) return;
+  const MON = ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  const opt = (v, t, sel) => `<option value="${v}"${sel ? " selected" : ""}>${t}</option>`;
+  let jahre = ""; for (let j = new Date().getFullYear(); j >= 1840; j--) jahre += opt(j, j, Number(foto.aufnahme_jahr) === j);
+  if (foto.aufnahme_jahr && Number(foto.aufnahme_jahr) < 1840) jahre += opt(foto.aufnahme_jahr, foto.aufnahme_jahr, true);
+  const f = komfortFenster(`<h3>📷 Foto beschriften</h3>
+    <p class="capture-status">Beides ist freiwillig. Unbekannten Tag oder Monat einfach leer lassen.</p>
+    <label class="field"><span>Bezeichnung</span><input type="text" id="fd-titel" maxlength="200" placeholder="z. B. Hochzeit, Erstkommunion, auf der Alpe" value="${escapeHtml(foto.titel || "")}"></label>
+    <div class="field"><span>Aufnahmedatum</span>
+      <div class="date-parts date-parts--with-year">
+        <select id="fd-tag" aria-label="Tag">${opt("", "Tag", !foto.aufnahme_tag)}${Array.from({ length: 31 }, (_, i) => opt(i + 1, i + 1, Number(foto.aufnahme_tag) === i + 1)).join("")}</select>
+        <select id="fd-monat" aria-label="Monat">${opt("", "Monat", !foto.aufnahme_monat)}${MON.map((n, i) => opt(i + 1, n, Number(foto.aufnahme_monat) === i + 1)).join("")}</select>
+        <select id="fd-jahr" aria-label="Jahr">${opt("", "Jahr", !foto.aufnahme_jahr)}${jahre}</select>
+      </div></div>
+    <p class="form-message" id="fd-meldung"></p>
+    <div class="tour-knoepfe"><button type="button" class="btn btn--ghost" data-fd="zu">Abbrechen</button><button type="button" class="btn btn--primary" data-fd="ok">Speichern</button></div>`, { klasse: "komfort-fenster--foto-datum" });
+  f.querySelector('[data-fd="zu"]').addEventListener("click", () => komfortFensterZu());
+  f.querySelector('[data-fd="ok"]').addEventListener("click", async (ev) => {
+    const meldung = f.querySelector("#fd-meldung");
+    const zahl = (id) => { const v = f.querySelector(id).value; return v ? Number(v) : null; };
+    const tag = zahl("#fd-tag"), monat = zahl("#fd-monat"), jahr = zahl("#fd-jahr");
+    if (tag && !monat) { meldung.textContent = "Für einen Tag bitte auch den Monat wählen."; return; }
+    if ((tag || monat) && !jahr) { meldung.textContent = "Für Tag oder Monat bitte auch das Jahr wählen."; return; }
+    if (tag && monat && jahr && new Date(Date.UTC(jahr, monat - 1, tag)).getUTCMonth() !== monat - 1) { meldung.textContent = "Diesen Tag gibt es in dem Monat nicht."; return; }
+    const aenderung = { titel: f.querySelector("#fd-titel").value.trim() || null, aufnahme_tag: tag, aufnahme_monat: monat, aufnahme_jahr: jahr };
+    ev.currentTarget.disabled = true; meldung.textContent = "Speichere …";
+    const { error } = await sb.from("fotos").update(aenderung).eq("id", foto.id);
+    if (error) { ev.currentTarget.disabled = false; meldung.textContent = `Speichern ging nicht: ${error.message}`; return; }
+    Object.assign(foto, aenderung);
+    if (typeof eigeneSchreibvorgaenge !== "undefined") eigeneSchreibvorgaenge.push("fotos");
+    komfortFensterZu();
+    zeigeToast?.("📷 Gespeichert");
+    nachher?.(foto);
+  });
+}
+
 // v456: Bezeichnung und Aufnahmedatum des Gruppenfotos über dem Bild
 function gruppenfotoTitelZeigen(foto) {
   const el = document.getElementById("detail-photo-viewer-titel");
   if (!el) return;
-  const MON = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-  const j = foto?.aufnahme_jahr, m = Number(foto?.aufnahme_monat) || 0, t = Number(foto?.aufnahme_tag) || 0;
-  const datum = j ? (t && m ? `${t}. ${MON[m - 1]} ${j}` : m ? `${MON[m - 1]} ${j}` : String(j)) : "";
+  const datum = fotoDatumLang(foto);
   const titel = String(foto?.titel || "").trim();
   el.innerHTML = titel || datum
     ? `${titel ? `<strong>${escapeHtml(titel)}</strong>` : ""}${titel && datum ? '<span class="trenner"> · </span>' : ""}${datum ? `<span>${escapeHtml(datum)}</span>` : ""}`
