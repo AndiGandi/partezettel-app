@@ -557,9 +557,10 @@ function chronikRendern(r, ziel) {
       <p class="chr-sub">Daneben gibt es ${r.verbund.inseln} getrennte „Inseln“, davon ${r.verbund.einzeln} einzelne Personen ohne jede Verbindung.</p>
       <h4>Stammeltern mit den meisten Nachkommen im Bestand</h4>${liste(r.stammeltern, (x) => `${chrLink(x.p)} – <b>${chrZahl(x.n)}</b> Nachkommen`)}`),
     karte("📜 Zeitgeschehen", `<p class="chr-sub">Was zur Zeit deiner Vorfahren geschah – ⛪ markiert Einträge aus der Dorfchronik Bartholomäberg. Dazu die Zahl der Personen aus dem Bestand, die damals lebten.</p>
-      <ol class="chr-zeit">${r.zeit.map((x) => `<li${x.quelle === "B" ? ' class="chr-ort"' : ""}><b>${x.jahr}</b> ${x.quelle === "B" ? '<span class="chr-ortmarke">⛪ Bartholomäberg</span> ' : ""}${chrEsc(x.text)}<small>${x.lebend === 1 ? "1 Person lebte" : `${x.lebend} Personen lebten`}${x.geboren.length ? ` · geboren: ${x.geboren.slice(0, 4).map(chrLink).join(", ")}${x.geboren.length > 4 ? ` und ${x.geboren.length - 4} weitere` : ""}` : ""}</small></li>`).join("")}</ol>`, "chr-breit")
+      <ol class="chr-zeit">${r.zeit.map((x) => `<li${x.quelle === "B" ? ' class="chr-ort"' : ""} data-zg-key="${chrEsc(zgSchluessel(x.jahr, x.text))}"><b>${x.jahr}</b> ${x.quelle === "B" ? '<span class="chr-ortmarke">⛪ Bartholomäberg</span> ' : ""}${chrEsc(x.text)}<small>${x.lebend === 1 ? "1 Person lebte" : `${x.lebend} Personen lebten`}${x.geboren.length ? ` · geboren: ${x.geboren.slice(0, 4).map(chrLink).join(", ")}${x.geboren.length > 4 ? ` und ${x.geboren.length - 4} weitere` : ""}` : ""}</small></li>`).join("")}</ol>`, "chr-breit")
   ];
   ziel.innerHTML = html.join("");
+  void zgDetailsLaden().then(() => zgKnoepfeSetzen(ziel));   // v518
 }
 
 let chronikGezeichnet = "";   // v460: Datenstand + Tag der zuletzt gezeichneten Chronik
@@ -619,8 +620,9 @@ function zeigeZeitgeschehen(person) {
   const hinweis = document.getElementById("pv-zeit-hinweis");   // v473: Anzahl im aufklappbaren Kopf
   if (hinweis) hinweis.textContent = `${ev.length} ${ev.length === 1 ? "Ereignis" : "Ereignisse"} zu Lebzeiten – antippen zum Aufklappen`;
   const sichtbar = 6;
-  liste.innerHTML = ev.map((e, i) => `<li${i >= sichtbar ? " hidden" : ""}><b>${e.jahr}</b>${e.alter === 0 ? " · im Geburtsjahr" : ` · mit ${e.alter} Jahren`}<span>${e.quelle === "B" ? "⛪ " : ""}${chrEsc(e.text)}</span></li>`).join("") +
+  liste.innerHTML = ev.map((e, i) => `<li${i >= sichtbar ? " hidden" : ""} data-zg-key="${chrEsc(zgSchluessel(e.jahr, e.text))}"><b>${e.jahr}</b>${e.alter === 0 ? " · im Geburtsjahr" : ` · mit ${e.alter} Jahren`}<span>${e.quelle === "B" ? "⛪ " : ""}${chrEsc(e.text)}</span></li>`).join("") +
     (ev.length > sichtbar ? `<li class="pv-zeit-mehr"><button type="button" class="btn btn--ghost">Alle ${ev.length} Ereignisse zeigen</button></li>` : "");
+  void zgDetailsLaden().then(() => zgKnoepfeSetzen(liste));   // v518
   liste.querySelector(".pv-zeit-mehr button")?.addEventListener("click", (e) => {
     liste.querySelectorAll("li[hidden]").forEach((li) => { li.hidden = false; });
     e.currentTarget.closest("li").remove();
@@ -1983,3 +1985,152 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest?.("[data-geschichten-archiv]");
   if (a) { e.preventDefault(); void archivZeigen(a.dataset.archivId || null); }
 });
+
+
+/* ===================== v518: Zeitgeschehen ausführlich (Tabelle zeitgeschehen_details, SQL Paket 30) ===================== */
+const ZG_CACHE_KEY = "fs-zg-details-v1";
+const ZG_FRISCH_MS = 24 * 60 * 60 * 1000;   // höchstens einmal am Tag neu laden (wenig Datenverkehr)
+let zgDetails = null, zgLadePromise = null, zgTabelleFehlt = false;
+function zgSchluessel(jahr, text) { return `${jahr}|${text}`; }
+function zgAusZeilen(zeilen) { return new Map((zeilen || []).map((z) => [z.schluessel, z])); }
+async function zgDetailsLaden(neu = false) {
+  if (zgDetails && !neu) return zgDetails;
+  if (zgLadePromise && !neu) return zgLadePromise;
+  zgLadePromise = (async () => {
+    let gespeichert = null;
+    try { gespeichert = JSON.parse(localStorage.getItem(ZG_CACHE_KEY) || "null"); } catch {}
+    const frisch = gespeichert && Date.now() - (gespeichert.zeit || 0) < ZG_FRISCH_MS;
+    if (gespeichert?.zeilen) zgDetails = zgAusZeilen(gespeichert.zeilen);
+    if (!neu && frisch) return zgDetails;
+    if (typeof offlineModus !== "undefined" && offlineModus) return zgDetails || new Map();
+    try {
+      const { data, error } = await sb.from("zeitgeschehen_details").select("schluessel, jahr, kurztext, text, bei_uns, quellen").order("jahr");
+      if (error) throw error;
+      zgTabelleFehlt = false;
+      zgDetails = zgAusZeilen(data);
+      try { localStorage.setItem(ZG_CACHE_KEY, JSON.stringify({ zeit: Date.now(), zeilen: data })); } catch {}
+    } catch (err) {
+      if (typeof tabelleFehlt === "function" && tabelleFehlt(err)) zgTabelleFehlt = true;
+      if (!zgDetails) zgDetails = new Map();
+    }
+    return zgDetails;
+  })().finally(() => { zgLadePromise = null; });
+  return zgLadePromise;
+}
+function zgDetail(schluessel) {
+  if (!zgDetails) return null;
+  const d = zgDetails.get(schluessel);
+  if (d) return d;
+  // Kurztext später geändert? Dann über das Jahr suchen, wenn es in dem Jahr nur einen Eintrag gibt
+  const jahr = Number(String(schluessel).split("|")[0]);
+  const imJahr = [...zgDetails.values()].filter((x) => x.jahr === jahr);
+  const eintraegeImJahr = ZEITGESCHEHEN.filter(([j]) => j === jahr).length;
+  return imJahr.length === 1 && eintraegeImJahr === 1 ? imJahr[0] : null;
+}
+function zgKnoepfeSetzen(root) {
+  if (!root || !zgDetails) return;
+  const eigentuemer = typeof rolleIstEigentuemer === "function" && rolleIstEigentuemer();
+  root.querySelectorAll("li[data-zg-key]").forEach((li) => {
+    if (li.querySelector(".zg-mehr")) return;
+    const hat = !!zgDetail(li.dataset.zgKey);
+    if (!hat && (!eigentuemer || zgTabelleFehlt)) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = `zg-mehr${hat ? "" : " zg-mehr--neu"}`; b.dataset.zgKey = li.dataset.zgKey;
+    b.textContent = hat ? "mehr ›" : "＋ Text";
+    b.setAttribute("aria-label", hat ? "Mehr über dieses Ereignis" : "Ausführlichen Text anlegen");
+    const span = li.querySelector(":scope > span:last-of-type"), klein = li.querySelector(":scope > small");
+    if (klein) klein.before(b); else if (span) span.append(b); else li.append(b);
+  });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.(".zg-mehr");
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  void zgFensterZeigen(b.dataset.zgKey);
+});
+function zgEintrag(schluessel) {
+  const [j, ...rest] = String(schluessel).split("|");
+  const text = rest.join("|");
+  const z = ZEITGESCHEHEN.find(([jj, tt]) => jj === Number(j) && tt === text);
+  return { jahr: Number(j), text, quelle: z?.[2] || null };
+}
+function zgAbsaetze(text) {
+  return String(text || "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).map((x) => `<p>${chrEsc(x).replace(/\n/g, "<br>")}</p>`).join("");
+}
+function zgBestandHtml(jahr) {
+  const ps = (typeof personenCache !== "undefined" && personenCache) || [];
+  if (!ps.length) return "";
+  const lebend = ps.filter((p) => { const g = chrGebJahr(p); if (!g || g > jahr) return false; const t = chrTodJahr(p); return t ? t >= jahr : jahr - g <= 90; });
+  const geboren = ps.filter((p) => chrGebJahr(p) === jahr);
+  const gestorben = ps.filter((p) => chrTodJahr(p) === jahr);
+  if (!lebend.length && !geboren.length && !gestorben.length) return "";
+  const liste = (arr) => arr.slice(0, 8).map(chrLink).join(", ") + (arr.length > 8 ? ` und ${arr.length - 8} weitere` : "");
+  const aelteste = lebend.filter((p) => !geboren.includes(p) && !gestorben.includes(p))
+    .sort((a, b) => (chrGebJahr(a) || 0) - (chrGebJahr(b) || 0)).slice(0, 6);
+  return `<div class="zg-bestand"><h4>👪 Aus dem Bestand</h4>
+    <p>${lebend.length === 1 ? "1 Person lebte" : `${lebend.length} Personen lebten`} ${jahr}${lebend.length ? " – sie haben es miterlebt" : ""}.</p>
+    ${geboren.length ? `<p><b>Geboren ${jahr}:</b> ${liste(geboren)}</p>` : ""}
+    ${gestorben.length ? `<p><b>Gestorben ${jahr}:</b> ${liste(gestorben)}</p>` : ""}
+    ${aelteste.length ? `<p><b>Unter den Ältesten damals:</b> ${aelteste.map(chrLink).join(", ")}</p>` : ""}</div>`;
+}
+function zgQuellenHtml(quellen) {
+  const q = Array.isArray(quellen) ? quellen : [];
+  if (!q.length) return "";
+  return `<div class="zg-quellen"><h4>Quellen und weiterlesen</h4><ul>${q.map((x) => {
+    const t = chrEsc(x.titel || x.url || "");
+    return x.url && /^https?:\/\//.test(x.url) ? `<li><a href="${chrEsc(x.url)}" target="_blank" rel="noopener">${t}</a></li>` : `<li>${t}</li>`;
+  }).join("")}</ul></div>`;
+}
+async function zgFensterZeigen(schluessel) {
+  await zgDetailsLaden();
+  const e = zgEintrag(schluessel), d = zgDetail(schluessel);
+  const eigentuemer = typeof rolleIstEigentuemer === "function" && rolleIstEigentuemer();
+  if (!d) { if (eigentuemer) zgBearbeiten(schluessel, null); return; }
+  const f = komfortFenster(`
+    <p class="zg-kopf"><b>${e.jahr}</b>${e.quelle === "B" ? ' · <span class="chr-ortmarke">⛪ Bartholomäberg</span>' : ""}</p>
+    <h3 class="zg-titel">${chrEsc(e.text || d.kurztext)}</h3>
+    <div class="zg-text">${zgAbsaetze(d.text)}</div>
+    ${d.bei_uns ? `<div class="zg-bei-uns"><h4>⛰ Bei uns</h4>${zgAbsaetze(d.bei_uns)}</div>` : ""}
+    ${zgBestandHtml(e.jahr)}
+    ${zgQuellenHtml(d.quellen)}
+    <div class="tour-knoepfe">${eigentuemer ? '<button type="button" class="btn btn--ghost" data-zg="bearbeiten">✏️ Text bearbeiten</button>' : ""}<button type="button" class="btn btn--primary" data-zg="zu">Schließen</button></div>`,
+    { klasse: "komfort-fenster--zg" });
+  f.querySelector('[data-zg="zu"]').addEventListener("click", () => komfortFensterZu());
+  f.querySelector('[data-zg="bearbeiten"]')?.addEventListener("click", () => zgBearbeiten(schluessel, d));
+  f.addEventListener("click", (ev) => { if (ev.target.closest(".chr-link")) komfortFensterZu(); });
+}
+function zgBearbeiten(schluessel, d) {
+  const e = zgEintrag(schluessel);
+  const quellenText = (d?.quellen || []).map((q) => q.url ? `${q.titel || ""} | ${q.url}` : (q.titel || "")).join("\n");
+  const f = komfortFenster(`<h3>✏️ ${e.jahr}: ${chrEsc(e.text)}</h3>
+    <label class="field"><span>Text (Absätze mit einer Leerzeile trennen)</span><textarea id="zg-e-text" rows="12" maxlength="20000">${chrEsc(d?.text || "")}</textarea></label>
+    <label class="field"><span>Bei uns (freiwillig)</span><textarea id="zg-e-bei" rows="4" maxlength="5000">${chrEsc(d?.bei_uns || "")}</textarea></label>
+    <label class="field"><span>Quellen – eine pro Zeile: Titel | Adresse</span><textarea id="zg-e-quellen" rows="4">${chrEsc(quellenText)}</textarea></label>
+    <p class="form-message" id="zg-e-meldung"></p>
+    <div class="tour-knoepfe"><button type="button" class="btn btn--ghost" data-zg="abbrechen">Abbrechen</button><button type="button" class="btn btn--primary" data-zg="speichern">Speichern</button></div>`,
+    { klasse: "komfort-fenster--zg" });
+  f.querySelector('[data-zg="abbrechen"]').addEventListener("click", () => d ? zgFensterZeigen(schluessel) : komfortFensterZu());
+  f.querySelector('[data-zg="speichern"]').addEventListener("click", async (ev) => {
+    const m = f.querySelector("#zg-e-meldung");
+    const text = f.querySelector("#zg-e-text").value.trim();
+    if (!text) { m.textContent = "Bitte einen Text eintragen."; return; }
+    const quellen = f.querySelector("#zg-e-quellen").value.split("\n").map((z) => z.trim()).filter(Boolean).map((z) => {
+      const [t, ...u] = z.split("|"); const url = u.join("|").trim();
+      return url ? { titel: t.trim() || url, url } : { titel: t.trim(), url: "" };
+    });
+    const zeile = { schluessel, jahr: e.jahr, kurztext: e.text, text, bei_uns: f.querySelector("#zg-e-bei").value.trim() || null, quellen, geaendert_am: new Date().toISOString() };
+    const knopf = ev.currentTarget; knopf.disabled = true; m.textContent = "Speichere …";
+    const { error } = await sb.from("zeitgeschehen_details").upsert(zeile, { onConflict: "schluessel" });
+    if (error) {
+      knopf.disabled = false;
+      m.textContent = typeof tabelleFehlt === "function" && tabelleFehlt(error) ? "Die Tabelle fehlt noch – bitte Supabase Paket 30 ausführen." : `Speichern ging nicht: ${error.message}`;
+      return;
+    }
+    if (!zgDetails) zgDetails = new Map();
+    zgDetails.set(schluessel, zeile);
+    try { localStorage.setItem(ZG_CACHE_KEY, JSON.stringify({ zeit: Date.now(), zeilen: [...zgDetails.values()] })); } catch {}
+    document.querySelectorAll(".zg-mehr--neu").forEach((b) => { if (b.dataset.zgKey === schluessel) { b.textContent = "mehr ›"; b.classList.remove("zg-mehr--neu"); } });
+    zeigeToast?.("Gespeichert ✓");
+    void zgFensterZeigen(schluessel);
+  });
+}

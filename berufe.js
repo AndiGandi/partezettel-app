@@ -1,4 +1,4 @@
-// Familienspuren – berufe.js – Version 517
+// Familienspuren – berufe.js – Version 518
 // v515: Bereich „Beruf“ – Beruf und Arbeitgeber je Person (Tabelle person_berufe, SQL Paket 28).
 // Mehrere Einträge je Person; Jahre dürfen leer sein. Anzeige: „Schlosser · Vorarlberger Illwerke 1981–2018“.
 // Ein kleiner Zwischenspeicher aller Einträge dient Anzeige, Filter, Suche und den Arbeitgeber-Vorschlägen.

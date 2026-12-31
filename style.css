@@ -2894,3 +2894,19 @@ div.tb-namenstag > p { margin: 0; }
 .komfort-fenster--foto-datum .date-parts select { flex: 1 1 0; min-width: 0; min-height: 40px; font-size: 16px; }
 .komfort-fenster--foto-datum { text-align: left; }
 .komfort-fenster--foto-datum h3, .komfort-fenster--foto-datum .tour-knoepfe { text-align: center; }
+/* v518: Zeitgeschehen ausführlich */
+.zg-mehr { margin-left: .4rem; padding: .05rem .5rem; border: 1px solid var(--accent-strong, #1f5132); border-radius: 999px; background: #fff; color: var(--accent-strong, #1f5132); font-size: .78rem; font-weight: 600; cursor: pointer; white-space: nowrap; vertical-align: baseline; }
+.zg-mehr--neu { border-style: dashed; opacity: .6; font-weight: 400; }
+.komfort-fenster--zg { text-align: left; max-width: 680px; }
+.komfort-fenster--zg .tour-knoepfe { justify-content: center; }
+.zg-kopf { margin: 0; font-size: .9rem; color: var(--ink-soft, #5f6b65); }
+.zg-titel { margin: .2rem 0 .6rem; line-height: 1.3; }
+.zg-text p { margin: 0 0 .7rem; line-height: 1.55; }
+.zg-bei-uns { background: var(--accent-soft, #eef6ef); border-radius: 12px; padding: .6rem .8rem; margin: .4rem 0 .8rem; }
+.zg-bei-uns h4, .zg-bestand h4, .zg-quellen h4 { margin: 0 0 .3rem; font-size: .9rem; }
+.zg-bei-uns p { margin: 0 0 .4rem; line-height: 1.5; }
+.zg-bestand { border-top: 1px solid var(--rand, #e5e0d4); padding-top: .6rem; margin-top: .4rem; }
+.zg-bestand p { margin: .25rem 0; font-size: .92rem; }
+.zg-quellen { border-top: 1px solid var(--rand, #e5e0d4); padding-top: .5rem; margin-top: .6rem; font-size: .85rem; }
+.zg-quellen ul { margin: .2rem 0 0; padding-left: 1.1rem; }
+.komfort-fenster--zg textarea { width: 100%; font-size: 16px; }
