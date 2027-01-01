@@ -560,6 +560,7 @@ function chronikRendern(r, ziel) {
       <ol class="chr-zeit">${r.zeit.map((x) => `<li${x.quelle === "B" ? ' class="chr-ort"' : ""} data-zg-key="${chrEsc(zgSchluessel(x.jahr, x.text))}"><b>${x.jahr}</b> ${x.quelle === "B" ? '<span class="chr-ortmarke">⛪ Bartholomäberg</span> ' : ""}${chrEsc(x.text)}<small>${x.lebend === 1 ? "1 Person lebte" : `${x.lebend} Personen lebten`}${x.geboren.length ? ` · geboren: ${x.geboren.slice(0, 4).map(chrLink).join(", ")}${x.geboren.length > 4 ? ` und ${x.geboren.length - 4} weitere` : ""}` : ""}</small></li>`).join("")}</ol>`, "chr-breit")
   ];
   ziel.innerHTML = html.join("");
+  if (typeof verwandtPunkteSetzen === "function") { const hl = ziel.querySelector(".heute-liste"); void verwandtPunkteSetzen(hl, hl?.previousElementSibling); }   // v519
   void zgDetailsLaden().then(() => zgKnoepfeSetzen(ziel));   // v518
 }
 

@@ -2910,3 +2910,12 @@ div.tb-namenstag > p { margin: 0; }
 .zg-quellen { border-top: 1px solid var(--rand, #e5e0d4); padding-top: .5rem; margin-top: .6rem; font-size: .85rem; }
 .zg-quellen ul { margin: .2rem 0 0; padding-left: 1.1rem; }
 .komfort-fenster--zg textarea { width: 100%; font-size: 16px; }
+/* v519: Verwandtschafts-Punkte in „Heute vor … Jahren“ */
+.vw-punkt { display: inline-block; width: .62em; height: .62em; border-radius: 50%; margin: 0 .3em 0 .1em; vertical-align: .08em; flex: none; }
+.vw-blut { background: #2e8b57; }
+.vw-ange { background: #3b74c4; }
+.vw-nicht { background: #fff; border: 1.5px solid #9aa39e; box-sizing: border-box; }
+.vw-ich { background: #c9962b; }
+.vw-legende { margin: -.2rem 0 .5rem; font-size: .8rem; color: var(--ink-soft, #5f6b65); }
+.vw-legende .vw-punkt { margin-left: .6em; }
+.vw-legende .vw-punkt:first-child { margin-left: 0; }

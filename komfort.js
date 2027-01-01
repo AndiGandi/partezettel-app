@@ -1,5 +1,5 @@
 // Familienspuren – Komfort: Das bin ich, Vorlesen, Einführung, Tagesblatt, Zurück, Anmeldeprotokoll, Neuerungen, Papierkorb, Start
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 518
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 519
 
 /* =====================================================================
    v418: Komfort für weniger Geübte
@@ -74,6 +74,37 @@ function beziehungZuMir(personId, ichId) {
   // v497: mehrfach verwandt – weitere Linien kurz nennen
   const weitere = (erg?.linien || []).slice(1).map((l) => anpassen(l.relation)).filter((r, i, a) => a.indexOf(r) === i).slice(0, 2);
   return { wort: rel, artikel: w ? "deine" : m ? "dein" : "", weitere };
+}
+
+// v519: „Heute vor … Jahren“ – farbiger Punkt: grün verwandt, blau angeheiratet, grau nicht verwandt (von „Das bin ich“ aus)
+function verwandtArt(personId, ichId) {
+  if (personId === ichId) return { art: "ich", text: "das bist du" };
+  const b = beziehungZuMir(personId, ichId);
+  if (!b) return { art: "nicht", text: "nicht verwandt" };
+  const wort = `${b.artikel ? b.artikel + " " : ""}${b.wort}${b.zusatz ? ` (${b.zusatz})` : ""}`;
+  if (b.zusatz || /ehe|partner|schwieger|schwager|schwägerin|stief/i.test(b.wort)) return { art: "ange", text: `angeheiratet – ${wort}` };
+  return { art: "blut", text: `verwandt – ${wort}` };
+}
+async function verwandtPunkteSetzen(liste, legendeNach = null) {
+  if (!liste) return;
+  const ich = ichPerson();
+  if (!ich?.id || typeof treeDatenAktualisieren !== "function") return;
+  try { await treeDatenAktualisieren(600000); } catch { return; }
+  if (!liste.isConnected || !treePerson(ich.id)) return;
+  const cache = new Map();
+  liste.querySelectorAll(".chr-link[data-pid]").forEach((link) => {
+    if (link.querySelector(".vw-punkt")) return;
+    const pid = link.dataset.pid;
+    if (!treePerson(pid)) return;
+    if (!cache.has(pid)) { try { cache.set(pid, verwandtArt(pid, ich.id)); } catch { cache.set(pid, null); } }
+    const v = cache.get(pid); if (!v) return;
+    const punkt = document.createElement("span");
+    punkt.className = `vw-punkt vw-${v.art}`; punkt.title = v.text; punkt.setAttribute("role", "img"); punkt.setAttribute("aria-label", v.text);
+    link.prepend(punkt);   // im Link, damit Punkt und Name nie getrennt umbrechen
+  });
+  if (legendeNach && !legendeNach.nextElementSibling?.classList.contains("vw-legende") && liste.querySelector(".vw-punkt")) {
+    legendeNach.insertAdjacentHTML("afterend", '<p class="vw-legende"><span class="vw-punkt vw-blut"></span>verwandt <span class="vw-punkt vw-ange"></span>angeheiratet <span class="vw-punkt vw-nicht"></span>nicht verwandt</p>');
+  }
 }
 
 // ---------- Personenansicht: Für dich · Vorlesen · Das bin ich ----------
@@ -433,6 +464,7 @@ async function heuteVorJahrenZeigen({ auchLeer = true, scroll = 0, versatz = 0 }
     <label class="heute-aus"><input type="checkbox" id="heute-aus-cb" ${lsGet(KOMFORT.heuteAus) ? "checked" : ""}> Nicht mehr automatisch zeigen (beim Start und um Mitternacht)</label>
     <div class="tour-knoepfe"><span></span><button type="button" class="btn btn--primary" data-heute="ok">Schließen</button></div>`, { klasse: "komfort-fenster--heute" });
   if (r.geschichte && typeof geschichteIstNeu === "function" && geschichteIstNeu(r.geschichte)) geschichteAlsGelesen(r.geschichte.id);   // v479: einmal groß gezeigt
+  void verwandtPunkteSetzen(f.querySelector(".tagesblatt .heute-liste"), f.querySelector(".tagesblatt .tb-titel"));   // v519
   f.querySelector("#heute-aus-cb").addEventListener("change", (e) => lsSet(KOMFORT.heuteAus, e.target.checked ? "1" : null));
   f.querySelector('[data-heute="ok"]').addEventListener("click", komfortFensterZu);
   f.querySelectorAll(".chr-link").forEach((b) => b.addEventListener("click", () => {
@@ -719,9 +751,10 @@ document.getElementById("tree-relationship-open")?.addEventListener("click", ver
 
 
 // ---------- v435: Neue Version erkennen und Neuerungen zeigen ----------
-const APP_VERSION = 518;   // bei jeder Version mit hochzählen
+const APP_VERSION = 519;   // bei jeder Version mit hochzählen
 // Kurz und verständlich für alle Nutzer; neueste zuerst. Nur Dinge, die man bemerkt.
 const APP_NEUERUNGEN = [
+  [519, ["Tagesblatt „Heute vor … Jahren“: Ein farbiger Punkt vor dem Namen zeigt gleich, ob jemand mit dir verwandt (grün), angeheiratet (blau) oder nicht verwandt (weiß) ist. Antippen bzw. darauf zeigen nennt den Grad."]],
   [518, ["📜 Zeitgeschehen ausführlich: Bei jedem Ereignis in der Chronik und in der Personenansicht gibt es jetzt „mehr ›“ – mit Hintergrund, was es für uns im Montafon bedeutete, wer aus dem Bestand es erlebt hat, und Quellen zum Weiterlesen."]],
   [517, ["📷 Fotos lassen sich jetzt beschriften: Mit ✏️ beim Foto eine Bezeichnung und das Aufnahmedatum eintragen – beides freiwillig, Tag oder Monat dürfen fehlen."]],
   [516, ["💼 Beim Beruf gibt es jetzt auch die Tätigkeit – in der Personenansicht auf den Beruf tippen, dann klappt sie auf."]],

@@ -2,6 +2,7 @@
 
 Neueste zuerst. Früher stand diese Liste als Kommentar am Anfang von app.js.
 
+- v519: „Heute vor … Jahren“ (Tagesblatt und Chronik-Karte): farbiger Punkt im Namen – grün verwandt, blau angeheiratet, weiß nicht verwandt (gold = du), berechnet von „Das bin ich“ aus; Legende unter der Überschrift; Grad als Tooltip.
 - v518: Zeitgeschehen ausführlich (Tabelle zeitgeschehen_details, SQL Paket 30 mit Texten zu allen 122 Einträgen): „mehr ›“ in Chronik und Personenansicht öffnet ein Fenster mit Text, „Bei uns“, Bestand (lebten/geboren/gestorben im Jahr, Älteste) und Quellen. Eigentümer: ✏️ Text bearbeiten bzw. „＋ Text“ bei Einträgen ohne Text. Laden höchstens einmal täglich (localStorage).
 - v517: Normale Fotos: Bezeichnung und Aufnahmedatum (Tag/Monat/Jahr, alles freiwillig) über ✏️ – in der Personenansicht bei „Weitere Fotos“ und beim Bearbeiten („✏️ Datum“). Datum steht unter dem Vorschaubild und mit der Bezeichnung über der Großansicht. Nutzt die vorhandenen Spalten fotos.titel/aufnahme_tag/-monat/-jahr (kein SQL).
 - v516: Beruf › optionale „Tätigkeit“ (Spalte person_berufe.taetigkeit, SQL Paket 29 mit den Tätigkeiten der 20 Illwerke-Mitarbeiter). Personenansicht: Beruf-Zeile antippen → Tätigkeit und Quelle klappen auf. Eingabe unter „Tätigkeit und Quelle“. Suche findet auch Tätigkeiten, GEDCOM als NOTE unter OCCU. Läuft auch ohne Paket 29 (Spalte wird dann weggelassen).
