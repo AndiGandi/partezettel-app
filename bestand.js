@@ -1,5 +1,5 @@
 // Familienspuren – Partnerschaften, Personen-Zwischenspeicher, Abgleich, Bestandsliste und Suche
-// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 519
+// Teil der App-Logik (früher app.js). Reihenfolge der Dateien siehe index.html. Version 520
 
 // ---------- Partnerschaftslogik ----------
 function datumAnzeige(datum) {
@@ -507,6 +507,16 @@ function zeigeKbKurz(person, ehenAnzahl) {
     box.appendChild(zu);
   }
   box.hidden = box.children.length <= 1;
+  // v520: Karte in der Bestandsliste an den tatsächlichen Stand angleichen (T/Tr/S grün, sobald verlinkt)
+  try {
+    const alt = kbUebersicht.get(person.id);
+    const neu = { T: vorhanden("Taufbuch").length > 0, Tr: vorhanden("Trauungsbuch").length > 0, S: vorhanden("Sterbebuch").length > 0,
+      ehen: ehenAnzahl || 0, tot: !!(person.sterbedatum || person.sterbejahr) };
+    if (alt && (alt.T !== neu.T || alt.Tr !== neu.Tr || alt.S !== neu.S || alt.ehen !== neu.ehen || alt.tot !== neu.tot)) {
+      kbUebersicht.set(person.id, neu);
+      document.dispatchEvent(new CustomEvent("kb-uebersicht-bereit", { detail: { ids: [person.id] } }));
+    }
+  } catch {}
 }
 
 // Filter „Kirchenbuch fehlt“ nur für Eigentümer (iPad-Safari blendet <option> per CSS nicht aus → entfernen/wieder einsetzen)
@@ -2038,4 +2048,7 @@ if(personenSortSelect)personenSortSelect.addEventListener("change",()=>{personen
 if(personenSortButton)personenSortButton.addEventListener("click",()=>{personenSortRichtung*=-1;aktualisiereSortRichtungButton();aktualisierePersonenSortierung();});
 aktualisiereSortRichtungButton();
 
-document.getElementById("refresh-btn").addEventListener("click", () => loadPersonen(true));
+document.getElementById("refresh-btn").addEventListener("click", async () => {
+  await loadPersonen(true);
+  if (rolleIstEigentuemer()) void kbUebersichtLaden(true);   // v520: Kirchenbuch-Kürzel der Karten ebenfalls frisch laden
+});
